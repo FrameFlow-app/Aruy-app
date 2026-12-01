@@ -6,11 +6,13 @@ import ec.edu.puce.aruy.data.local.dao.BloqueadoDao
 import ec.edu.puce.aruy.data.local.dao.ContactoDao
 import ec.edu.puce.aruy.data.local.dao.FavoritoDao
 import ec.edu.puce.aruy.data.local.dao.ReporteDao
+import ec.edu.puce.aruy.data.local.dao.ServicioCacheDao
 import ec.edu.puce.aruy.data.local.dao.VistoDao
 import ec.edu.puce.aruy.data.local.entity.BloqueadoEntity
 import ec.edu.puce.aruy.data.local.entity.ContactoEntity
 import ec.edu.puce.aruy.data.local.entity.FavoritoEntity
 import ec.edu.puce.aruy.data.local.entity.ReporteEntity
+import ec.edu.puce.aruy.data.local.entity.ServicioCacheEntity
 import ec.edu.puce.aruy.data.local.entity.VistoEntity
 
 @Database(
@@ -19,9 +21,10 @@ import ec.edu.puce.aruy.data.local.entity.VistoEntity
         BloqueadoEntity::class,
         ContactoEntity::class,
         ReporteEntity::class,
-        VistoEntity::class
+        VistoEntity::class,
+        ServicioCacheEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AruyDatabase : RoomDatabase() {
@@ -31,4 +34,5 @@ abstract class AruyDatabase : RoomDatabase() {
     abstract fun contactoDao(): ContactoDao
     abstract fun reporteDao(): ReporteDao
     abstract fun vistoDao(): VistoDao
+    abstract fun servicioCacheDao(): ServicioCacheDao
 }

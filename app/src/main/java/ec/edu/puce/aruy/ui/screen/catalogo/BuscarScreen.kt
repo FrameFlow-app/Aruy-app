@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -55,6 +56,8 @@ import ec.edu.puce.aruy.ui.components.AruyInterruptor
 import ec.edu.puce.aruy.ui.components.BotonRelleno
 import ec.edu.puce.aruy.ui.components.BotonTexto
 import ec.edu.puce.aruy.ui.components.EstadoCargando
+import ec.edu.puce.aruy.ui.components.LocalAnchoVentana
+import ec.edu.puce.aruy.ui.components.columnasDeLista
 import ec.edu.puce.aruy.ui.components.EstadoVacio
 import ec.edu.puce.aruy.ui.components.tituloDeError
 import ec.edu.puce.aruy.ui.components.FilaServicio
@@ -147,12 +150,19 @@ fun BuscarScreen(
                         onBoton = buscar::limpiarTodo
                     )
                 } else {
+                    // Ventana adaptativa: 1 columna en teléfono, 2 en pantallas más anchas
+                    val columnasLista = columnasDeLista(LocalAnchoVentana.current)
                     LazyColumn(
                         contentPadding = PaddingValues(start = Espacios.l, end = Espacios.l, bottom = Espacios.xxl),
                         verticalArrangement = Arrangement.spacedBy(Espacios.m)
                     ) {
-                        items(resultados, key = { it.id }) { item ->
-                            FilaServicio(item, invitado, catalogo::portada, onClick = { onServicio(item.id) })
+                        items(resultados.chunked(columnasLista), key = { fila -> fila.joinToString("-") { it.id } }) { fila ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Espacios.m)) {
+                                fila.forEach { item ->
+                                    FilaServicio(item, invitado, catalogo::portada, onClick = { onServicio(item.id) }, modifier = Modifier.weight(1f))
+                                }
+                                repeat(columnasLista - fila.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
                     }
                 }

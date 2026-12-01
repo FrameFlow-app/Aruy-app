@@ -58,6 +58,8 @@ import ec.edu.puce.aruy.ui.components.EncabezadoSaludo
 import ec.edu.puce.aruy.ui.components.MenuCuenta
 import ec.edu.puce.aruy.ui.components.EstadoVacio
 import ec.edu.puce.aruy.ui.components.Esqueleto
+import ec.edu.puce.aruy.ui.components.LocalAnchoVentana
+import ec.edu.puce.aruy.ui.components.columnasDeTarjetas
 import ec.edu.puce.aruy.ui.components.FilaServicio
 import ec.edu.puce.aruy.ui.components.TarjetaServicio
 import ec.edu.puce.aruy.ui.components.TipoTarjeta
@@ -96,6 +98,9 @@ fun InicioScreen(
     val favoritosIds by actividad.favoritosIds.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { catalogo.cargarSiHaceFalta() }
+
+    // Ventana adaptativa: se lee aquí (contexto @Composable) y se pasa a la lista como número
+    val columnas = columnasDeTarjetas(LocalAnchoVentana.current)
 
     Column(Modifier.fillMaxSize()) {
     // EXAMEN (Caso 1): barra superior (TopAppBar) que muestra el auditHash recibido por navegacion tipada
@@ -174,7 +179,7 @@ fun InicioScreen(
                 TituloSeccion("Categorías")
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(Espacios.s)) {
                     item { ChipCategoria("Todos", Icons.Filled.Apps, seleccionado = true) { } }
-                    items(CategoriaServicio.entries) { categoria ->
+                    items(CategoriaServicio.entries, key = { it.name }) { categoria ->
                         ChipCategoria(categoria.etiqueta, categoria.icono, seleccionado = false) { onCategoria(categoria) }
                     }
                 }
@@ -203,7 +208,7 @@ fun InicioScreen(
                         )
                     }
                 } else {
-                    contenido(servicios, vistosIds, favoritosIds, invitado, catalogo, actividad, onVerTodos, onServicio)
+                    contenido(servicios, vistosIds, favoritosIds, invitado, catalogo, actividad, onVerTodos, onServicio, columnas)
                 }
             }
         }
@@ -223,7 +228,8 @@ private fun LazyListScope.contenido(
     catalogo: CatalogoViewModel,
     actividad: ActividadLocalViewModel,
     onVerTodos: (OrdenCatalogo?) -> Unit,
-    onServicio: (String) -> Unit
+    onServicio: (String) -> Unit,
+    columnas: Int
 ) {
     val disponibles = servicios.filter(FiltroCatalogo::disponibleAhora).take(8)
     val mejores = FiltroCatalogo.ordenar(servicios, OrdenCatalogo.MEJOR_CALIFICACION).take(6)
@@ -254,7 +260,7 @@ private fun LazyListScope.contenido(
             BotonTexto("Ver todos", onClick = { onVerTodos(OrdenCatalogo.MEJOR_CALIFICACION) })
         })
     }
-    items(mejores.chunked(2), key = { par -> "mejor-" + par.joinToString("-") { it.id } }) { par ->
+    items(mejores.chunked(columnas), key = { par -> "mejor-" + par.joinToString("-") { it.id } }) { par ->
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Espacios.m)) {
             par.forEach { item ->
                 val esFavorito = item.id in favoritosIds
@@ -265,7 +271,7 @@ private fun LazyListScope.contenido(
                     onFavorito = if (invitado) null else ({ actividad.alternarFavorito(item.id, esFavorito) })
                 )
             }
-            if (par.size == 1) Spacer(Modifier.weight(1f))
+            repeat(columnas - par.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 

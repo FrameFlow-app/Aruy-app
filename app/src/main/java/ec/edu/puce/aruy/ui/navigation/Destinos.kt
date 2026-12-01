@@ -17,10 +17,8 @@ sealed interface Destino {
     @Serializable data object Registro : Destino
     @Serializable data object Recuperar : Destino
 
-    // EXAMEN (Caso 1): el catalogo/lista perezosa deja de ser `data object` y pasa a `data class`
+    // catalogo/lista perezosa deja de ser `data object` y pasa a `data class`
     // con un parametro NO anulable (auditHash: String, sin valor por defecto).
-    // Concepto del curso (RDA-2 Tema 7y8, 2.2.3 "Contratos Tipados"): cada destino es una clase y el
-    // compilador valida la ruta; si algun navigate(...) no envia auditHash, el proyecto no compila.
     @Serializable data class Inicio(val auditHash: String) : Destino
     @Serializable data object Guardados : Destino
     @Serializable data object Perfil : Destino
@@ -32,7 +30,7 @@ sealed interface Destino {
     @Serializable data object Bloqueados : Destino
     @Serializable data object Reportes : Destino
     @Serializable data object Normas : Destino
-    // EXAMEN (Parte 1): destino tipado de la pantalla "Acerca de" (texto institucional y correo del equipo)
+    // destino tipado de la pantalla "Acerca de" (texto institucional y correo del equipo)
     @Serializable data object Acerca : Destino
     @Serializable data object EditarPerfil : Destino
     @Serializable data object Ajustes : Destino

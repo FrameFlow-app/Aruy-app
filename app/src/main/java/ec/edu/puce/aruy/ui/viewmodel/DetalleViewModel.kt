@@ -40,9 +40,15 @@ internal fun mensajeDeCalificar(error: Exception): String {
     return ApiErrorHandler.obtenerMensaje(error)
 }
 
+/** Estados de la carga del detalle como jerarquía cerrada: el compilador obliga a atender cada caso. */
+sealed interface EstadoDetalle {
+    data object Cargando : EstadoDetalle
+    data object Listo : EstadoDetalle
+    data class Fallo(val mensaje: String) : EstadoDetalle
+}
+
 data class DetalleUi(
-    val cargando: Boolean = true,
-    val error: String? = null,
+    val estado: EstadoDetalle = EstadoDetalle.Cargando,
     val item: ServicioConPrestador? = null,
     val fotos: List<FotoPortafolio> = emptyList(),
     val opiniones: ResumenOpiniones? = null,
@@ -60,7 +66,7 @@ class DetalleViewModel(
     private val obtenerSolicitudesCaso: ObtenerSolicitudesUseCase? = null
 ) : ViewModel() {
 
-    private val _ui = MutableStateFlow(DetalleUi(item = inicial, cargando = inicial == null))
+    private val _ui = MutableStateFlow(DetalleUi(item = inicial, estado = if (inicial == null) EstadoDetalle.Cargando else EstadoDetalle.Listo))
     val ui: StateFlow<DetalleUi> = _ui.asStateFlow()
 
     /** Avisos de una sola vez ("Opinión publicada. ¡Gracias!") para el snackbar. */
@@ -110,11 +116,11 @@ class DetalleViewModel(
 
     fun cargar() {
         viewModelScope.launch {
-            _ui.update { it.copy(cargando = it.item == null, error = null) }
+            _ui.update { it.copy(estado = if (it.item == null) EstadoDetalle.Cargando else EstadoDetalle.Listo) }
             try {
                 val servicio: Servicio = _ui.value.item?.servicio ?: repositorio.servicio(servicioId)
                 val prestador: PrestadorPublico? = _ui.value.item?.prestador ?: repositorio.prestador(servicio.prestadorId)
-                _ui.update { it.copy(item = ServicioConPrestador(servicio, prestador), cargando = false) }
+                _ui.update { it.copy(item = ServicioConPrestador(servicio, prestador), estado = EstadoDetalle.Listo) }
 
                 coroutineScope {
                     val fotos = async { runCatching { repositorio.fotos(servicioId, forzar = true) }.getOrDefault(emptyList()) }
@@ -124,7 +130,7 @@ class DetalleViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _ui.update { it.copy(cargando = false, error = ApiErrorHandler.obtenerMensaje(e)) }
+                _ui.update { it.copy(estado = EstadoDetalle.Fallo(ApiErrorHandler.obtenerMensaje(e))) }
             }
         }
     }

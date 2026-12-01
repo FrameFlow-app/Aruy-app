@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -196,10 +197,13 @@ fun RegistroScreen(
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { relleno ->
-    Column(Modifier.fillMaxSize().padding(relleno)) {
+    Column(Modifier.fillMaxSize().padding(relleno), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             modifier = Modifier
                 .weight(1f)
+                // Ventana adaptativa: en tabletas el formulario no se estira a todo el ancho
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 8.dp),
@@ -257,24 +261,28 @@ fun RegistroScreen(
                 FormularioRegistro(
                     isFormEditable = isFormEditable,
                     nombre = nombre,
-                    onNombre = { nombre = it; errorNombre = null },
+                    onNombre = { nombre = it; errorNombre = if (it.isBlank()) null else Validaciones.nombre(it) },
                     errorNombre = errorNombre,
                     correo = correo,
-                    onCorreo = { correo = it; errorCorreo = null },
+                    onCorreo = { correo = it; errorCorreo = if (it.isBlank()) null else Validaciones.correo(it) },
                     errorCorreo = errorCorreo ?: formulario.errorCorreo,
                     celular = celular,
-                    onCelular = { celular = it; errorCelular = null },
+                    onCelular = { celular = it; errorCelular = if (it.isBlank()) null else Validaciones.celular(it) },
                     errorCelular = errorCelular ?: formulario.errorCelular,
                     fechaNacimiento = fechaNacimiento,
-                    onFecha = { fechaNacimiento = Validaciones.formatearFecha(it); errorFecha = null },
+                    onFecha = {
+                        fechaNacimiento = Validaciones.formatearFecha(it)
+                        // La fecha se valida cuando ya está completa (dd/mm/aaaa)
+                        errorFecha = if (fechaNacimiento.length >= 10) Validaciones.fechaNacimiento(fechaNacimiento).error else null
+                    },
                     errorFecha = errorFecha ?: formulario.errorFechaNacimiento,
                     password = password,
-                    onPassword = { password = it; errorPassword = null },
+                    onPassword = { password = it; errorPassword = if (it.isBlank()) null else Validaciones.password(it) },
                     errorPassword = errorPassword,
                     verPassword = verPassword,
                     onVerPassword = { verPassword = !verPassword },
                     anios = anios,
-                    onAnios = { anios = it },
+                    onAnios = { anios = it; resultadoAnios = it.trim().toIntOrNull() ?: 0 },
                     resultadoAnios = resultadoAnios
                 )
 

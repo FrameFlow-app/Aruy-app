@@ -9,6 +9,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.CompositionLocalProvider
+import ec.edu.puce.aruy.ui.components.LocalAnchoVentana
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +27,7 @@ class MainActivity : ComponentActivity() {
     /** La pantalla que pidió abrir una notificación (por ejemplo, Mis solicitudes). */
     private var abrirRuta by mutableStateOf<String?>(null)
 
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         abrirRuta = intent?.getStringExtra(EXTRA_ABRIR)
@@ -32,6 +37,8 @@ class MainActivity : ComponentActivity() {
         val contenedor = (application as AruyApplication).contenedor
 
         setContent {
+            // Ventana adaptativa: se calcula el ancho disponible y las pantallas se acomodan a él
+            val claseVentana = calculateWindowSizeClass(this)
             val preferencias by contenedor.preferencias.preferencias.collectAsStateWithLifecycle(initialValue = PreferenciasUi())
 
             // Los íconos de las barras del sistema deben verse sobre el tema elegido en Ajustes,
@@ -55,7 +62,9 @@ class MainActivity : ComponentActivity() {
                 tamanoTexto = preferencias.tamanoTexto,
                 reducirAnimaciones = preferencias.reducirAnimaciones
             ) {
-                AruyApp(contenedor = contenedor, abrirRuta = abrirRuta, alAbrirRuta = { abrirRuta = null })
+                CompositionLocalProvider(LocalAnchoVentana provides claseVentana.widthSizeClass) {
+                    AruyApp(contenedor = contenedor, abrirRuta = abrirRuta, alAbrirRuta = { abrirRuta = null })
+                }
             }
         }
     }
