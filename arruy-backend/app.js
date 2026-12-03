@@ -7,6 +7,7 @@ const jwt = require('jsonwebtoken');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { registrarError } = require('./registro');
 const cors = require('./middleware/cors');
+const { exigirToken, exigirRol } = require('./middleware/auth');
 
 if (!process.env.JWT_SECRET) {
   throw new Error('Falta JWT_SECRET en el archivo .env');
@@ -116,6 +117,7 @@ app.post('/auth/olvide', limiteOlvideIp, limiteOlvideCorreo, limiteAuthPorIp);
 app.post('/auth/restablecer', limiteRestablecer, limiteAuthPorIp);
 app.post('/auth/registro', limiteRegistro, limiteAuthPorIp);
 app.use('/auth', require('./routes/auth'));
+app.use('/admin', exigirToken, exigirRol('ADMIN'), require('./routes/admin'));
 app.use('/avisos', require('./routes/avisos'));
 // Enviar solicitudes: no mas de 30 por hora por persona (evita llenar de mensajes a un prestador)
 const limiteSolicitudes = rateLimit({

@@ -278,6 +278,37 @@ async function consulta(sql, parametros = []) {
     if (u) u.foto_perfil = p0;
     return { rows: u ? [sinHash(u)] : [] };
   }
+  // ---------------- administracion ----------------
+  if (sql.startsWith('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = $1')) {
+    const u = porId(p0);
+    if (u) u.ultimo_acceso = new Date();
+    return { rows: [], rowCount: u ? 1 : 0 };
+  }
+  if (sql.startsWith("UPDATE usuarios SET rol = 'ADMIN' WHERE lower(email) = ANY($1)")) {
+    let n = 0;
+    for (const [correo, u] of usuarios) if (p0.includes(correo.toLowerCase()) && u.rol !== 'ADMIN') { u.rol = 'ADMIN'; n++; }
+    return { rows: [], rowCount: n };
+  }
+  if (sql.startsWith('SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE rol')) {
+    const todos = [...usuarios.values()];
+    const cuenta = (rol) => todos.filter((u) => u.rol === rol).length;
+    return { rows: [{ total: todos.length, prestador: cuenta('PRESTADOR'), contratante: cuenta('CONTRATANTE'), admin: cuenta('ADMIN'), nuevos_hoy: 1, nuevos_7d: 2, nuevos_30d: 3, activos_24h: 4, activos_7d: 5 }] };
+  }
+  if (sql.startsWith("SELECT to_char(fecha_registro AT TIME ZONE 'America/Guayaquil'")) {
+    const hoy = new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
+    return { rows: [{ fecha: hoy, cantidad: 7 }, { fecha: '2001-01-01', cantidad: 99 }] };
+  }
+  if (sql.startsWith('SELECT (SELECT COUNT(*)::int FROM servicios) AS servicios_publicados')) {
+    return { rows: [{ servicios_publicados: servicios.length, fotos: fotos.length, solicitudes_7d: solicitudes.length, fotos_bloqueadas_30d: eventosModeracion.length }] };
+  }
+  if (sql.startsWith('SELECT pg_database_size(current_database())')) {
+    return { rows: [{ bytes: 100 * 1024 * 1024 }] };
+  }
+  if (sql.startsWith('SELECT nombre, rol, fecha_registro, ultimo_acceso FROM usuarios')) {
+    const filas = [...usuarios.values()].map((u, i) => ({ nombre: u.nombre, rol: u.rol, fecha_registro: new Date(Date.UTC(2026, 0, 1 + i)), ultimo_acceso: u.ultimo_acceso || null, email: u.email, telefono: u.telefono }));
+    filas.sort((a, b) => b.fecha_registro - a.fecha_registro);
+    return { rows: filas.slice(0, p0).map(({ nombre, rol, fecha_registro, ultimo_acceso }) => ({ nombre, rol, fecha_registro, ultimo_acceso })) };
+  }
   // ---------------- recuperar contrasena ----------------
   if (sql.startsWith('SELECT id, nombre FROM usuarios WHERE lower(email)')) {
     const u = usuarios.get(p0);

@@ -7,6 +7,7 @@ const { firmarToken, exigirToken } = require('../middleware/auth');
 const { edadEnAnios, EDAD_MINIMA, textoValido, esEmail, passwordValida, limpiarOficios, ROLES } = require('../validar');
 const { urlPublica } = require('../almacenamiento');
 const correo = require('../correo');
+const { registrarAcceso } = require('../actividad');
 
 const router = express.Router();
 
@@ -156,6 +157,7 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Correo o contrasena incorrectos' });
     }
     delete u.password_hash;
+    registrarAcceso(u.id);
     const p = await pool.query('SELECT id FROM perfiles_prestadores WHERE usuario_id = $1', [u.id]);
     res.json({
       token: firmarToken(u),
@@ -175,6 +177,7 @@ router.post('/renovar', exigirToken, async (req, res) => {
     const r = await pool.query(`SELECT ${COLUMNAS_PUBLICAS} FROM usuarios WHERE id = $1`, [req.usuario.id]);
     const u = r.rows[0];
     if (!u || u.activo === false) return res.status(401).json({ error: 'Esta cuenta ya no existe' });
+    registrarAcceso(u.id);
     const p = await pool.query('SELECT id FROM perfiles_prestadores WHERE usuario_id = $1', [u.id]);
     res.json({
       token: firmarToken(u),

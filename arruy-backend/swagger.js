@@ -38,6 +38,7 @@ const tags = [
   { name: 'Fotos', description: 'Etiquetas de las fotos del portafolio (IA)' },
   { name: 'Avisos', description: 'Mantenimiento y versiones de la app (público)' },
   { name: 'Solicitudes', description: 'Pedirle un servicio a un prestador, dentro de la app' },
+  { name: 'Administración', description: 'Panel de monitoreo (solo rol ADMIN)' },
 ];
 
 const ref = (nombre) => ({ $ref: `#/components/schemas/${nombre}` });
@@ -472,7 +473,7 @@ const components = {
         id: { type: 'string', format: 'uuid' },
         nombre: { type: 'string' },
         telefono: { type: 'string' },
-        rol: { type: 'string', enum: ['PRESTADOR', 'CONTRATANTE'] },
+        rol: { type: 'string', enum: ['PRESTADOR', 'CONTRATANTE', 'ADMIN'], description: 'ADMIN no se puede elegir al registrarse: se asigna con la variable ADMIN_EMAILS del servidor' },
         estado_verificacion: { type: 'string', enum: ['NO_SOLICITADA', 'PENDIENTE', 'VERIFICADA', 'RECHAZADA'] },
         foto_perfil: { type: 'string', nullable: true },
         activo: { type: 'boolean' },
@@ -1321,6 +1322,92 @@ components.schemas.PerfilPublico = {
     disponible: { type: 'boolean' },
     calificacion_promedio: { type: 'number', nullable: true, description: 'De 1 a 5 con un decimal; null si todavía no tiene calificaciones', example: 4.5 },
     total_calificaciones: { type: 'integer' },
+  },
+};
+
+const alerta403 = errorRespuesta('Solo un ADMIN puede usar el panel');
+paths['/admin/resumen'] = {
+  get: {
+    tags: ['Administración'],
+    summary: 'Resumen de uso y recursos (solo ADMIN)',
+    description:
+      'Usuarios (totales, por rol, nuevos y activos, registros de los últimos 30 días en hora de Ecuador), uso, recursos ' +
+      '(base de datos Neon, almacenamiento Supabase, memoria del servidor, filtro de fotos) y alertas: `aviso` desde el 80 % y `critico` desde el 90 %. ' +
+      'El tamaño del almacenamiento se guarda 10 minutos; si Supabase falla, `almacenamiento` es null. ' +
+      'Los límites se configuran con `LIMITE_BD_MB` (512) y `LIMITE_STORAGE_MB` (1024).',
+    security: conToken,
+    responses: {
+      200: { description: 'Resumen', content: json(ref('AdminResumen')) },
+      401: e401,
+      403: alerta403,
+    },
+  },
+};
+paths['/admin/usuarios'] = {
+  get: {
+    tags: ['Administración'],
+    summary: 'Últimas cuentas creadas (solo ADMIN)',
+    description: 'Más nuevas primero. No incluye correo ni teléfono.',
+    security: conToken,
+    parameters: [{ name: 'limite', in: 'query', required: false, schema: { type: 'integer', default: 20, minimum: 1, maximum: 50 } }],
+    responses: {
+      200: { description: 'Lista de cuentas', content: json({ type: 'array', items: ref('AdminUsuario') }) },
+      401: e401,
+      403: alerta403,
+    },
+  },
+};
+const recursoSchema = (extra = {}) => ({
+  type: 'object',
+  properties: { usado_mb: { type: 'number' }, limite_mb: { type: 'number' }, porcentaje: { type: 'integer' }, ...extra },
+});
+components.schemas.AdminUsuario = {
+  type: 'object',
+  properties: {
+    nombre: { type: 'string' },
+    rol: { type: 'string', enum: ['PRESTADOR', 'CONTRATANTE', 'ADMIN'] },
+    fecha_registro: { type: 'string', format: 'date-time' },
+    ultimo_acceso: { type: 'string', format: 'date-time', nullable: true },
+  },
+};
+components.schemas.AdminResumen = {
+  type: 'object',
+  properties: {
+    usuarios: {
+      type: 'object',
+      properties: {
+        total: { type: 'integer' },
+        por_rol: { type: 'object', properties: { prestador: { type: 'integer' }, contratante: { type: 'integer' }, admin: { type: 'integer' } } },
+        nuevos_hoy: { type: 'integer' }, nuevos_7d: { type: 'integer' }, nuevos_30d: { type: 'integer' },
+        activos_24h: { type: 'integer' }, activos_7d: { type: 'integer' },
+        registros_por_dia: { type: 'array', items: { type: 'object', properties: { fecha: { type: 'string', example: '2026-12-03' }, cantidad: { type: 'integer' } } } },
+      },
+    },
+    uso: {
+      type: 'object',
+      properties: { servicios_publicados: { type: 'integer' }, fotos: { type: 'integer' }, solicitudes_7d: { type: 'integer' }, fotos_bloqueadas_30d: { type: 'integer' } },
+    },
+    recursos: {
+      type: 'object',
+      properties: {
+        base_datos: { ...recursoSchema(), nullable: true },
+        almacenamiento: { ...recursoSchema({ archivos: { type: 'integer' } }), nullable: true },
+        servidor: { type: 'object', properties: { memoria_mb: { type: 'number' }, limite_mb: { type: 'number' }, porcentaje: { type: 'integer' }, encendido_horas: { type: 'number' } } },
+        moderacion_activa: { type: 'boolean' },
+      },
+    },
+    alertas: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          nivel: { type: 'string', enum: ['aviso', 'critico'] },
+          recurso: { type: 'string', enum: ['base_datos', 'almacenamiento', 'servidor', 'moderacion'] },
+          mensaje: { type: 'string' },
+        },
+      },
+    },
+    generado: { type: 'string', format: 'date-time' },
   },
 };
 

@@ -4,6 +4,7 @@ const pool = require('./db');
 const { registrarError } = require('./registro');
 const { mantenerActivo } = require('./almacenamiento');
 const { asegurarEsquema } = require('./esquema');
+const { promoverAdmins } = require('./administradores');
 
 // Un error que nadie atrapo no debe pasar en silencio.
 process.on('unhandledRejection', (motivo) => {
@@ -27,6 +28,7 @@ servidor.headersTimeout = 66 * 1000;
 // Prepara lo que falte en la base (columna de fecha de nacimiento, tabla de solicitudes). No borra nada y no frena el arranque.
 asegurarEsquema(pool)
   .then((r) => console.log(`Base de datos: ${r.filter((x) => x.ok).length}/${r.length} preparaciones listas`))
+  .then(() => promoverAdmins(pool))
   .catch(registrarError);
 
 // Evita que Supabase gratis pause el proyecto de las fotos por falta de actividad (ver almacenamiento.js)

@@ -93,6 +93,18 @@ const SENTENCIAS = [
     sql: 'UPDATE perfiles_prestadores SET oficios = ARRAY[oficio_principal] WHERE oficios IS NULL',
   },
   {
+    ajuste: true,
+    nombre: 'usuarios: rol ADMIN (usuarios_rol_check)',
+    sql: `DO $$ BEGIN
+      ALTER TABLE usuarios DROP CONSTRAINT IF EXISTS usuarios_rol_check;
+      ALTER TABLE usuarios ADD CONSTRAINT usuarios_rol_check CHECK (rol IN ('PRESTADOR', 'CONTRATANTE', 'ADMIN'));
+    END $$`,
+  },
+  {
+    nombre: 'usuarios.ultimo_acceso (panel de monitoreo)',
+    sql: 'ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ultimo_acceso timestamptz',
+  },
+  {
     nombre: 'tabla moderacion_eventos (fotos bloqueadas)',
     sql: `CREATE TABLE IF NOT EXISTS moderacion_eventos (
       id bigserial PRIMARY KEY,
