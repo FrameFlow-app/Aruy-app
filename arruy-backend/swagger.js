@@ -14,7 +14,7 @@ const idPath = (descripcion) => ({
 
 const conToken = [{ bearerAuth: [] }];
 
-const CATEGORIAS = ['PLOMERIA', 'ELECTRICIDAD', 'ALBANILERIA', 'PINTURA', 'CARPINTERIA', 'BELLEZA', 'OTROS'];
+const { CATEGORIAS } = require('./validar');
 
 const info = {
   title: 'Aruy API',
@@ -441,7 +441,8 @@ const components = {
         password: { type: 'string', minLength: 8, description: 'Mínimo 8 caracteres' },
         rol: { type: 'string', enum: ['PRESTADOR', 'CONTRATANTE'] },
         foto_perfil: { type: 'string', nullable: true },
-        oficio_principal: { type: 'string', description: 'Obligatorio si el rol es PRESTADOR' },
+        oficio_principal: { type: 'string', description: 'Obligatorio si el rol es PRESTADOR y no se envía oficios (apps viejas)' },
+        oficios: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', minLength: 2, maxLength: 60 }, description: 'De 1 a 3 oficios, sin repetidos. El primero es el principal. Si solo se envía oficio_principal (apps viejas) se usa [oficio_principal]' },
         zona_cobertura: { type: 'string', description: 'Obligatoria si el rol es PRESTADOR' },
         descripcion_profesional: { type: 'string', nullable: true },
         anios_experiencia: { type: 'integer', minimum: 0, maximum: 80, nullable: true },
@@ -479,9 +480,11 @@ const components = {
     },
     PerfilNuevo: {
       type: 'object',
-      required: ['oficio_principal', 'zona_cobertura'],
+      required: ['zona_cobertura'],
+      description: 'Envía `oficios` (1 a 3) o, en apps viejas, `oficio_principal`',
       properties: {
         oficio_principal: { type: 'string', maxLength: 100 },
+        oficios: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', minLength: 2, maxLength: 60 }, description: 'De 1 a 3 oficios, sin repetidos. El primero es el principal. Si solo se envía oficio_principal (apps viejas) se usa [oficio_principal]' },
         zona_cobertura: { type: 'string', maxLength: 100 },
         descripcion_profesional: { type: 'string', nullable: true },
         anios_experiencia: { type: 'integer', minimum: 0, maximum: 80, nullable: true },
@@ -492,7 +495,8 @@ const components = {
       properties: {
         id: { type: 'string', format: 'uuid', description: 'Este es el id que usan los servicios como prestador_id' },
         usuario_id: { type: 'string', format: 'uuid' },
-        oficio_principal: { type: 'string' },
+        oficio_principal: { type: 'string', description: 'Siempre es oficios[0]' },
+        oficios: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', minLength: 2, maxLength: 60 }, description: 'De 1 a 3 oficios, sin repetidos. El primero es el principal. Si solo se envía oficio_principal (apps viejas) se usa [oficio_principal]' },
         descripcion_profesional: { type: 'string', nullable: true },
         zona_cobertura: { type: 'string' },
         anios_experiencia: { type: 'integer', nullable: true },
@@ -507,6 +511,7 @@ const components = {
         titulo: { type: 'string' },
         descripcion: { type: 'string' },
         categoria: { type: 'string', enum: CATEGORIAS },
+        categoria_otro: { type: 'string', maxLength: 60, nullable: true, description: 'Obligatorio (1 a 60 caracteres) cuando categoria es OTROS; en las demás categorías es null' },
         precio_referencial: { type: 'number', nullable: true },
         disponible: { type: 'boolean' },
       },
@@ -527,6 +532,7 @@ const components = {
         titulo: { type: 'string', maxLength: 150 },
         descripcion: { type: 'string', maxLength: 2000 },
         categoria: { type: 'string', enum: CATEGORIAS },
+        categoria_otro: { type: 'string', maxLength: 60, nullable: true, description: 'Obligatorio (1 a 60 caracteres) cuando categoria es OTROS; en las demás categorías es null' },
         precio_referencial: { type: 'number', minimum: 0, nullable: true },
         disponible: { type: 'boolean', default: true },
         fotos: { type: 'array', maxItems: 10, items: ref('FotoNueva') },
@@ -1022,6 +1028,7 @@ Object.assign(components.schemas, {
       titulo: { type: 'string', maxLength: 150 },
       descripcion: { type: 'string', maxLength: 2000 },
       categoria: { type: 'string', enum: CATEGORIAS },
+      categoria_otro: { type: 'string', maxLength: 60, nullable: true, description: 'Obligatorio (1 a 60 caracteres) cuando categoria es OTROS; en las demás categorías es null' },
       precio_referencial: { type: 'number', minimum: 0, nullable: true },
       disponible: { type: 'boolean' },
     },
@@ -1041,6 +1048,7 @@ Object.assign(components.schemas, {
     description: 'Envía solo los campos que quieras cambiar',
     properties: {
       oficio_principal: { type: 'string', maxLength: 100 },
+      oficios: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', minLength: 2, maxLength: 60 }, description: 'De 1 a 3 oficios, sin repetidos. El primero es el principal. Si solo se envía oficio_principal (apps viejas) se usa [oficio_principal]' },
       zona_cobertura: { type: 'string', maxLength: 100 },
       descripcion_profesional: { type: 'string', nullable: true },
       anios_experiencia: { type: 'integer', minimum: 0, maximum: 80, nullable: true },
@@ -1216,7 +1224,7 @@ paths['/servicios/{id}/fotos'].post = {
     409: errorRespuesta('El servicio ya tiene 3 fotos'),
     413: errorRespuesta('La imagen pesa más de 5 MB'),
     415: errorRespuesta('Falta la imagen o su Content-Type no es image/jpeg, image/png o image/webp'),
-    422: errorRespuesta('No se pudo reducir la imagen a 500 KB'),
+    422: errorRespuesta('La foto parece contenido para adultos (`campo: "foto"`), o no se pudo reducir la imagen a 500 KB'),
     429: errorRespuesta('Demasiadas imágenes en poco tiempo'),
     502: errorRespuesta('No se pudo guardar la imagen en el almacenamiento'),
     503: errorRespuesta('El almacenamiento o el procesamiento de imágenes no están configurados en el servidor'),
@@ -1278,7 +1286,7 @@ paths['/usuarios/yo/foto'] = {
       401: e401,
       413: errorRespuesta('La imagen pesa más de 5 MB'),
       415: errorRespuesta('Falta la imagen o su Content-Type no es image/jpeg, image/png o image/webp'),
-      422: errorRespuesta('No se pudo reducir la imagen a 200 KB'),
+      422: errorRespuesta('La foto parece contenido para adultos (`campo: "foto"`), o no se pudo reducir la imagen a 200 KB'),
       429: errorRespuesta('Demasiadas imágenes en poco tiempo'),
       502: errorRespuesta('No se pudo guardar la imagen en el almacenamiento'),
       503: errorRespuesta('El almacenamiento o el procesamiento de imágenes no están configurados en el servidor'),
@@ -1306,6 +1314,7 @@ components.schemas.PerfilPublico = {
     foto_perfil: { type: 'string', nullable: true, description: 'Dirección pública de la foto (WebP), o null' },
     estado_verificacion: { type: 'string', enum: ['NO_SOLICITADA', 'PENDIENTE', 'VERIFICADA', 'RECHAZADA'] },
     oficio_principal: { type: 'string' },
+    oficios: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', minLength: 2, maxLength: 60 }, description: 'De 1 a 3 oficios, sin repetidos. El primero es el principal. Si solo se envía oficio_principal (apps viejas) se usa [oficio_principal]' },
     descripcion_profesional: { type: 'string', nullable: true },
     zona_cobertura: { type: 'string' },
     anios_experiencia: { type: 'integer', nullable: true },

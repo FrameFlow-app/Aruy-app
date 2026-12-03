@@ -1,6 +1,8 @@
-// Prepara la base de datos al encender el servidor. Todo es idempotente (IF NOT EXISTS) y NO borra ni cambia datos:
-// solo agrega lo que falte. Si algo no se puede (por ejemplo, falta de permisos), se anota y el servidor sigue
+// Prepara la base de datos al encender el servidor. Todo es idempotente y NO borra datos: agrega lo que falte y
+// solo los ajustes marcados con "ajuste: true" (reglas de las columnas y rellenar oficios) se repiten sin cambiar el resultado. Si algo no se puede (por ejemplo, falta de permisos), se anota y el servidor sigue
 // funcionando; las pruebas y los scripts de db/ dicen lo mismo, por si prefieren ejecutarlo a mano en Neon.
+
+const { CATEGORIAS } = require('./validar');
 
 const SENTENCIAS = [
   {
@@ -67,6 +69,28 @@ const SENTENCIAS = [
       usado boolean NOT NULL DEFAULT false,
       fecha_creacion timestamptz DEFAULT now()
     )`,
+  },
+  // Ajustes idempotentes que no son "solo agregar" (se pueden repetir en cada arranque sin cambiar el resultado)
+  {
+    ajuste: true,
+    nombre: 'servicios: mas categorias (servicios_categoria_check)',
+    sql: `DO $$ BEGIN
+      ALTER TABLE servicios DROP CONSTRAINT IF EXISTS servicios_categoria_check;
+      ALTER TABLE servicios ADD CONSTRAINT servicios_categoria_check CHECK (categoria IN (${CATEGORIAS.map((c) => `'${c}'`).join(', ')}));
+    END $$`,
+  },
+  {
+    nombre: 'servicios.categoria_otro (texto cuando la categoria es OTROS)',
+    sql: 'ALTER TABLE servicios ADD COLUMN IF NOT EXISTS categoria_otro varchar(60)',
+  },
+  {
+    nombre: 'perfiles_prestadores.oficios (hasta 3 oficios)',
+    sql: 'ALTER TABLE perfiles_prestadores ADD COLUMN IF NOT EXISTS oficios text[]',
+  },
+  {
+    ajuste: true,
+    nombre: 'oficios de los perfiles que ya existian',
+    sql: 'UPDATE perfiles_prestadores SET oficios = ARRAY[oficio_principal] WHERE oficios IS NULL',
   },
   {
     nombre: 'tabla moderacion_eventos (fotos bloqueadas)',

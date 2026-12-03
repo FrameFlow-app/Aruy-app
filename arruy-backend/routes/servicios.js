@@ -7,11 +7,11 @@ const { duenoDeServicio } = require('../propiedad');
 const { normalizarAWebp, sharpDisponible, ErrorImagen } = require('../imagen');
 const { config, detectarTipo, subirWebp, urlPublica, borrarReferencias, TIPOS_ENTRADA } = require('../almacenamiento');
 const { fotoBloqueada, MENSAJE_BLOQUEO } = require('../moderacion');
-const { normalizarTitulo, esUuid, textoValido, limpiarEtiquetas, CATEGORIAS } = require('../validar');
+const { normalizarTitulo, esUuid, textoValido, limpiarEtiquetas, limpiarCategoriaOtro, CATEGORIAS } = require('../validar');
 
 const router = express.Router();
 
-const COLUMNAS = 'id, prestador_id, titulo, descripcion, categoria, precio_referencial, disponible';
+const COLUMNAS = 'id, prestador_id, titulo, descripcion, categoria, categoria_otro, precio_referencial, disponible';
 const MAX_SERVICIOS = 2; // por prestador; los que ya tenga de mas se conservan, solo se frena crear nuevos
 const MAX_FOTOS = 3;
 const MAX_ENTRADA = 5 * 1024 * 1024; // lo que se acepta recibir; lo que se guarda pesa como maximo 500 KB (WebP)
@@ -19,6 +19,7 @@ const MAX_ENTRADA = 5 * 1024 * 1024; // lo que se acepta recibir; lo que se guar
 function aServicio(f) {
   return {
     ...f,
+    categoria_otro: f.categoria_otro ?? null,
     id: String(f.id),
     prestador_id: String(f.prestador_id),
     precio_referencial: f.precio_referencial === null ? null : Number(f.precio_referencial),
@@ -92,6 +93,8 @@ router.post('/', exigirToken, exigirRol('PRESTADOR'), async (req, res) => {
   if (!CATEGORIAS.includes(b.categoria)) {
     return res.status(400).json({ error: `categoria debe ser una de: ${CATEGORIAS.join(', ')}` });
   }
+  const otro = limpiarCategoriaOtro(b.categoria, b.categoria_otro);
+  if (otro.error) return res.status(400).json({ error: otro.error, campo: 'categoria_otro' });
   const p = b.precio_referencial;
   if (p != null && !(typeof p === 'number' && p >= 0)) {
     return res.status(400).json({ error: 'precio_referencial debe ser un numero mayor o igual a 0' });
@@ -115,10 +118,10 @@ router.post('/', exigirToken, exigirRol('PRESTADOR'), async (req, res) => {
       return res.status(409).json({ error: 'Puedes tener como maximo 2 servicios. Elimina uno para publicar otro.' });
     }
     const s = await client.query(
-      `INSERT INTO servicios (id, prestador_id, titulo, descripcion, categoria, precio_referencial, disponible, fecha_publicacion)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+      `INSERT INTO servicios (id, prestador_id, titulo, descripcion, categoria, categoria_otro, precio_referencial, disponible, fecha_publicacion)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
        RETURNING ${COLUMNAS}`,
-      [crypto.randomUUID(), perfil.rows[0].id, normalizarTitulo(b.titulo), b.descripcion.trim(), b.categoria, p ?? null, b.disponible ?? true]
+      [crypto.randomUUID(), perfil.rows[0].id, normalizarTitulo(b.titulo), b.descripcion.trim(), b.categoria, otro.valor, p ?? null, b.disponible ?? true]
     );
     await client.query('COMMIT');
     res.status(201).json(aServicio(s.rows[0]));
@@ -154,6 +157,15 @@ router.patch('/:id', exigirToken, exigirRol('PRESTADOR'), async (req, res) => {
     }
     poner('categoria', b.categoria);
   }
+  // categoria_otro: si cambia la categoria se vuelve a calcular; si solo llega el texto, se revisa contra la categoria actual
+  let revisarOtro = false;
+  if (b.categoria !== undefined) {
+    const otro = limpiarCategoriaOtro(b.categoria, b.categoria_otro);
+    if (otro.error) return res.status(400).json({ error: otro.error, campo: 'categoria_otro' });
+    poner('categoria_otro', otro.valor);
+  } else if (b.categoria_otro !== undefined) {
+    revisarOtro = true;
+  }
   if (b.precio_referencial !== undefined) {
     const p = b.precio_referencial;
     if (p !== null && !(typeof p === 'number' && p >= 0)) {
@@ -165,7 +177,7 @@ router.patch('/:id', exigirToken, exigirRol('PRESTADOR'), async (req, res) => {
     if (typeof b.disponible !== 'boolean') return res.status(400).json({ error: 'disponible debe ser true o false' });
     poner('disponible', b.disponible);
   }
-  if (sets.length === 0) {
+  if (sets.length === 0 && !revisarOtro) {
     return res.status(400).json({ error: 'No enviaste ningun campo para cambiar' });
   }
 
@@ -173,6 +185,12 @@ router.patch('/:id', exigirToken, exigirRol('PRESTADOR'), async (req, res) => {
     const dueno = await duenoDeServicio(pool, id);
     if (dueno === null) return res.status(404).json({ error: 'Servicio no encontrado' });
     if (dueno !== req.usuario.id) return res.status(403).json({ error: 'Ese servicio no es tuyo' });
+    if (revisarOtro) {
+      const actual = await pool.query('SELECT categoria FROM servicios WHERE id = $1', [id]);
+      const otro = limpiarCategoriaOtro(actual.rows[0] && actual.rows[0].categoria, b.categoria_otro);
+      if (otro.error) return res.status(400).json({ error: otro.error, campo: 'categoria_otro' });
+      poner('categoria_otro', otro.valor);
+    }
     vals.push(id);
     const r = await pool.query(
       `UPDATE servicios SET ${sets.join(', ')} WHERE id = $${vals.length} RETURNING ${COLUMNAS}`,

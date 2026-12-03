@@ -88,8 +88,28 @@ async function consulta(sql, parametros = []) {
     return { rows: u ? [sinHash(u)] : [] };
   }
   if (sql.startsWith('INSERT INTO perfiles_prestadores')) {
-    perfiles.push({ id: p0, usuario_id: p1 });
-    return { rows: [] };
+    const nuevo = { id: p0, usuario_id: p1, oficio_principal: p2, descripcion_profesional: p3, zona_cobertura: p4, anios_experiencia: p5, disponible: true, oficios: p6 };
+    perfiles.push(nuevo);
+    return { rows: [{ ...nuevo }] };
+  }
+  if (sql.startsWith('SELECT id, usuario_id, oficio_principal, oficios') && sql.includes('FROM perfiles_prestadores WHERE usuario_id = $1')) {
+    return { rows: perfiles.filter((x) => x.usuario_id === p0).map((x) => ({ ...x })) };
+  }
+  if (sql.startsWith('UPDATE perfiles_prestadores SET')) {
+    // "col = $n, col = $m ... WHERE usuario_id = $k"
+    const perfil = perfiles.find((x) => x.usuario_id === parametros[parametros.length - 1]);
+    if (!perfil) return { rows: [] };
+    for (const [, col, n] of sql.matchAll(/(\w+) = \$(\d+)/g)) if (col !== 'usuario_id') perfil[col] = parametros[Number(n) - 1];
+    return { rows: [{ ...perfil }] };
+  }
+  if (sql.startsWith('SELECT categoria FROM servicios WHERE id')) {
+    const sv = servicios.find((x) => x.id === p0);
+    return { rows: sv ? [{ categoria: sv.categoria }] : [] };
+  }
+  if (sql.startsWith('UPDATE servicios SET')) {
+    const sv = servicios.find((x) => x.id === parametros[parametros.length - 1]);
+    for (const [, col, n] of sql.matchAll(/(\w+) = \$(\d+)/g)) if (col !== 'id') sv[col] = parametros[Number(n) - 1];
+    return { rows: [{ ...sv }] };
   }
   if (sql.startsWith("UPDATE usuarios SET rol = 'PRESTADOR'")) {
     const u = porId(p0);
@@ -191,7 +211,7 @@ async function consulta(sql, parametros = []) {
     return { rows: [{ n: servicios.filter((x) => x.prestador_id === p0).length }] };
   }
   if (sql.startsWith('INSERT INTO servicios')) {
-    const fila = { id: p0, prestador_id: p1, titulo: p2, descripcion: p3, categoria: p4, precio_referencial: parametros[5], disponible: parametros[6] };
+    const fila = { id: p0, prestador_id: p1, titulo: p2, descripcion: p3, categoria: p4, categoria_otro: p5, precio_referencial: p6, disponible: p7 };
     servicios.push(fila);
     return { rows: [{ ...fila }] };
   }
