@@ -50,6 +50,9 @@ data class FotoPendiente(
     val estado: EstadoSubida = EstadoSubida.Pendiente
 )
 
+/** Foto en espera: no parece del servicio y la persona tiene que decidir si la sube igual. */
+data class FotoDudosa(val imagen: ImagenPreparada, val etiquetas: List<EtiquetaFoto>, val mensaje: String)
+
 data class EditorUi(
     val cargando: Boolean = false,
     val titulo: String = "",
@@ -67,6 +70,7 @@ data class EditorUi(
     val etiquetasUltimaFoto: List<EtiquetaFoto> = emptyList(),
     val categoriaSugerida: CategoriaServicio? = null,
     val analizandoFoto: Boolean = false,
+    val fotoDudosa: FotoDudosa? = null,
     val guardando: Boolean = false,
     val progreso: String? = null,
     /** Id del servicio ya creado en el servidor; así un reintento no lo duplica. */
@@ -196,23 +200,19 @@ class EditorServicioViewModel(
             try {
                 val imagen = conversor.convertir(uri)
                 val etiquetas = etiquetador.etiquetar(imagen.paraEtiquetar)
-                // Confianza ante todo: una foto que claramente no es de un trabajo no se agrega al portafolio
-                val revision = validarFoto(etiquetas, _ui.value.categoria, _ui.value.titulo, _ui.value.descripcion)
-                if (revision is ResultadoFoto.Rechazada) {
-                    _ui.update { it.copy(analizandoFoto = false, etiquetasUltimaFoto = etiquetas) }
-                    _mensajes.tryEmit(Aviso.error(revision.mensaje))
-                    return@launch
-                }
-                val sugerida = SugerenciaCategoria.sugerir(etiquetas)
-                val pendiente = FotoPendiente(siguienteIdFoto++, imagen, etiquetas)
-                _ui.update {
-                    it.copy(
-                        analizandoFoto = false,
-                        pendientes = it.pendientes + pendiente,
-                        errorFotos = null,
-                        etiquetasUltimaFoto = etiquetas,
-                        categoriaSugerida = sugerida ?: it.categoriaSugerida
-                    )
+                when (val revision = validarFoto(etiquetas, _ui.value.categoria, _ui.value.titulo, _ui.value.descripcion)) {
+                    is ResultadoFoto.Rechazada -> {
+                        _ui.update { it.copy(analizandoFoto = false, etiquetasUltimaFoto = etiquetas) }
+                        _mensajes.tryEmit(Aviso.error(revision.mensaje))
+                    }
+                    // Dudosa: queda en espera hasta que la persona decida
+                    is ResultadoFoto.Dudosa -> _ui.update {
+                        it.copy(analizandoFoto = false, etiquetasUltimaFoto = etiquetas, fotoDudosa = FotoDudosa(imagen, etiquetas, revision.mensaje))
+                    }
+                    is ResultadoFoto.Aceptada -> {
+                        agregarPendiente(imagen, etiquetas)
+                        revision.nota?.let { _mensajes.tryEmit(Aviso.exito(it)) }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -226,6 +226,37 @@ class EditorServicioViewModel(
                 if (desdeCamara) conversor.borrarTemporal(uri)
             }
         }
+    }
+
+    private fun agregarPendiente(imagen: ImagenPreparada, etiquetas: List<EtiquetaFoto>) {
+        val sugerida = SugerenciaCategoria.sugerir(etiquetas)
+        val pendiente = FotoPendiente(siguienteIdFoto++, imagen, etiquetas)
+        _ui.update {
+            it.copy(
+                analizandoFoto = false,
+                fotoDudosa = null,
+                pendientes = it.pendientes + pendiente,
+                errorFotos = null,
+                etiquetasUltimaFoto = etiquetas,
+                categoriaSugerida = sugerida ?: it.categoriaSugerida
+            )
+        }
+    }
+
+    /** "Subirla igual": la foto dudosa se agrega con las demás. */
+    fun confirmarFotoDudosa() {
+        val dudosa = _ui.value.fotoDudosa ?: return
+        if (_ui.value.totalFotos >= PrestadorRepository.MAX_FOTOS_POR_SERVICIO) {
+            descartarFotoDudosa()
+            _mensajes.tryEmit(Aviso.error("Un servicio admite como máximo ${PrestadorRepository.MAX_FOTOS_POR_SERVICIO} fotos."))
+            return
+        }
+        agregarPendiente(dudosa.imagen, dudosa.etiquetas)
+    }
+
+    /** "Elegir otra": se descarta la foto en espera (su archivo temporal ya se borró al convertirla). */
+    fun descartarFotoDudosa() {
+        _ui.update { it.copy(fotoDudosa = null) }
     }
 
     fun quitarPendiente(id: Long) {

@@ -10,7 +10,7 @@ import ec.edu.puce.aruy.domain.repository.PrestadorRepository
 import ec.edu.puce.aruy.domain.usecase.ResultadoSubidaFoto
 import ec.edu.puce.aruy.domain.usecase.SubirFotoPortafolioUseCase
 import ec.edu.puce.aruy.data.sesion.SesionManager
-import ec.edu.puce.aruy.domain.catalogo.ResultadoFoto
+import ec.edu.puce.aruy.domain.catalogo.EtiquetaFoto
 import ec.edu.puce.aruy.domain.catalogo.SugerenciaCategoria
 import ec.edu.puce.aruy.domain.catalogo.ValidadorFotoOficio
 import ec.edu.puce.aruy.domain.model.EstadoSesion
@@ -19,6 +19,7 @@ import ec.edu.puce.aruy.domain.model.Servicio
 import ec.edu.puce.aruy.util.ConversorWebp
 import ec.edu.puce.aruy.util.ErrorFoto
 import ec.edu.puce.aruy.util.EtiquetadorFotos
+import ec.edu.puce.aruy.util.ImagenPreparada
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -35,6 +36,14 @@ import kotlinx.coroutines.launch
 
 data class ServicioPropio(val servicio: Servicio, val fotos: List<FotoPortafolio>)
 
+/** Foto de Portafolio en espera: no parece del servicio y la persona decide si la sube igual. */
+data class FotoPortafolioDudosa(
+    val servicioId: String,
+    val imagen: ImagenPreparada,
+    val etiquetas: List<EtiquetaFoto>,
+    val mensaje: String
+)
+
 data class MisServiciosUi(
     val cargando: Boolean = false,
     val cargado: Boolean = false,
@@ -42,7 +51,8 @@ data class MisServiciosUi(
     val servicios: List<ServicioPropio> = emptyList(),
     /** `true` = "Recibiendo solicitudes" (perfiles_prestadores.disponible). */
     val recibeSolicitudes: Boolean = true,
-    val subiendoFoto: Boolean = false
+    val subiendoFoto: Boolean = false,
+    val fotoDudosa: FotoPortafolioDudosa? = null
 ) {
     val totalFotos: Int get() = servicios.sumOf { it.fotos.size }
 }
@@ -178,6 +188,7 @@ class MisServiciosViewModel(
     fun subirFoto(servicioId: String, uri: Uri, desdeCamara: Boolean) {
         val actual = _ui.value.servicios.firstOrNull { it.servicio.id == servicioId }
         if (actual != null && actual.fotos.size >= PrestadorRepository.MAX_FOTOS_POR_SERVICIO) {
+            if (desdeCamara) conversor.borrarTemporal(uri)
             _mensajes.tryEmit(Aviso.error("Este servicio ya tiene ${PrestadorRepository.MAX_FOTOS_POR_SERVICIO} fotos, el máximo permitido."))
             return
         }
@@ -186,34 +197,7 @@ class MisServiciosViewModel(
             try {
                 val imagen = conversor.convertir(uri)
                 val etiquetas = etiquetador.etiquetar(imagen.paraEtiquetar)
-                // Confianza ante todo: una foto que claramente no es de este servicio no se sube (lo decide el caso de uso)
-                val servicio = actual?.servicio
-                val resultado = subirFotoCaso(
-                    servicioId, imagen.webp, etiquetas, servicio?.categoria, servicio?.titulo.orEmpty(), servicio?.descripcion.orEmpty()
-                )
-                val foto = when (resultado) {
-                    is ResultadoSubidaFoto.Rechazada -> {
-                        _ui.update { it.copy(subiendoFoto = false) }
-                        _mensajes.tryEmit(Aviso.error(resultado.mensaje))
-                        return@launch
-                    }
-                    is ResultadoSubidaFoto.Subida -> resultado.foto
-                }
-                _ui.update { estado ->
-                    estado.copy(
-                        subiendoFoto = false,
-                        servicios = estado.servicios.map {
-                            if (it.servicio.id == servicioId) it.copy(fotos = it.fotos + foto) else it
-                        }
-                    )
-                }
-                // Transparencia: se muestra lo que la IA vio en la foto
-                val detectado = etiquetas.take(3).joinToString(", ") { ValidadorFotoOficio.nombrePara(it) }
-                _mensajes.tryEmit(
-                    Aviso.exito(
-                        if (detectado.isNotEmpty()) "Foto agregada a tu portafolio. Detectamos: $detectado." else "Foto agregada a tu portafolio."
-                    )
-                )
+                enviar(servicioId, imagen, etiquetas, forzar = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ErrorFoto) {
@@ -226,6 +210,65 @@ class MisServiciosViewModel(
                 if (desdeCamara) conversor.borrarTemporal(uri)
             }
         }
+    }
+
+    /** "Subirla igual": sube la foto en espera sin volver a revisarla. */
+    fun subirFotoDudosa() {
+        val dudosa = _ui.value.fotoDudosa ?: return
+        _ui.update { it.copy(fotoDudosa = null, subiendoFoto = true) }
+        viewModelScope.launch {
+            try {
+                enviar(dudosa.servicioId, dudosa.imagen, dudosa.etiquetas, forzar = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ui.update { it.copy(subiendoFoto = false) }
+                _mensajes.tryEmit(Aviso.error(MensajesPrestador.alSubirFoto(e)))
+            }
+        }
+    }
+
+    /** "Elegir otra": se descarta la foto en espera (su archivo temporal ya se borró al convertirla). */
+    fun descartarFotoDudosa() {
+        _ui.update { it.copy(fotoDudosa = null) }
+    }
+
+    private suspend fun enviar(servicioId: String, imagen: ImagenPreparada, etiquetas: List<EtiquetaFoto>, forzar: Boolean) {
+        val servicio = _ui.value.servicios.firstOrNull { it.servicio.id == servicioId }?.servicio
+        val resultado = subirFotoCaso(
+            servicioId, imagen.webp, etiquetas, servicio?.categoria, servicio?.titulo.orEmpty(), servicio?.descripcion.orEmpty(), forzar
+        )
+        val foto = when (resultado) {
+            is ResultadoSubidaFoto.Rechazada -> {
+                _ui.update { it.copy(subiendoFoto = false) }
+                _mensajes.tryEmit(Aviso.error(resultado.mensaje))
+                return
+            }
+            is ResultadoSubidaFoto.Dudosa -> {
+                _ui.update { it.copy(subiendoFoto = false, fotoDudosa = FotoPortafolioDudosa(servicioId, imagen, etiquetas, resultado.mensaje)) }
+                return
+            }
+            is ResultadoSubidaFoto.Subida -> resultado.foto
+        }
+        _ui.update { estado ->
+            estado.copy(
+                subiendoFoto = false,
+                servicios = estado.servicios.map {
+                    if (it.servicio.id == servicioId) it.copy(fotos = it.fotos + foto) else it
+                }
+            )
+        }
+        // Transparencia: se muestra lo que la IA vio en la foto
+        val detectado = etiquetas.take(3).joinToString(", ") { ValidadorFotoOficio.nombrePara(it) }
+        _mensajes.tryEmit(
+            Aviso.exito(
+                when {
+                    etiquetas.isEmpty() -> "Foto agregada. ${ValidadorFotoOficio.NOTA_SIN_ANALISIS}"
+                    detectado.isNotEmpty() -> "Foto agregada a tu portafolio. Detectamos: $detectado."
+                    else -> "Foto agregada a tu portafolio."
+                }
+            )
+        )
     }
 
     /** Llamado por el editor al crear, editar o borrar un servicio, para que las listas se actualicen. */

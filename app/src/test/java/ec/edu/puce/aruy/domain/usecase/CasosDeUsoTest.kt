@@ -289,14 +289,24 @@ class CasosDeUsoTest {
     // ---------------- fotos ----------------
 
     @Test
-    fun una_foto_ajena_al_servicio_se_rechaza_sin_subir_nada() = runBlocking {
+    fun una_foto_ajena_al_servicio_queda_en_duda_sin_subir_nada() = runBlocking {
         val prestador = PrestadorFalso()
         val resultado = SubirFotoPortafolioUseCase(prestador)(
             "s1", ByteArray(3), foto("Road" to 0.9f, "Asphalt" to 0.9f), CategoriaServicio.OTROS, "Limpieza de casas", ""
         )
-        assertTrue(resultado is ResultadoSubidaFoto.Rechazada)
-        assertTrue((resultado as ResultadoSubidaFoto.Rechazada).mensaje.contains("Intenta con otra imagen"))
+        assertTrue(resultado is ResultadoSubidaFoto.Dudosa)
+        assertTrue((resultado as ResultadoSubidaFoto.Dudosa).mensaje.contains("¿Quieres subirla igual?"))
         assertTrue(prestador.fotosSubidas.isEmpty())
+    }
+
+    @Test
+    fun una_foto_dudosa_se_sube_si_la_persona_confirma() = runBlocking {
+        val prestador = PrestadorFalso()
+        val resultado = SubirFotoPortafolioUseCase(prestador)(
+            "s1", ByteArray(3), foto("Road" to 0.9f, "Asphalt" to 0.9f), CategoriaServicio.OTROS, "Limpieza de casas", "", forzar = true
+        )
+        assertTrue(resultado is ResultadoSubidaFoto.Subida)
+        assertEquals(1, prestador.fotosSubidas.size)
     }
 
     @Test
@@ -313,7 +323,7 @@ class CasosDeUsoTest {
     @Test
     fun validar_foto_usa_las_reglas_del_dominio() {
         val validar = ValidarFotoServicioUseCase()
-        assertEquals(ResultadoFoto.Aceptada, validar(foto("Kitchen" to 0.9f), CategoriaServicio.OTROS, "Limpieza de casas", ""))
-        assertTrue(validar(foto("Cat" to 0.9f), CategoriaServicio.OTROS, "Limpieza de casas", "") is ResultadoFoto.Rechazada)
+        assertTrue(validar(foto("Kitchen" to 0.9f), CategoriaServicio.OTROS, "Limpieza de casas", "") is ResultadoFoto.Aceptada)
+        assertTrue(validar(foto("Cat" to 0.9f), CategoriaServicio.OTROS, "Limpieza de casas", "") is ResultadoFoto.Dudosa)
     }
 }
