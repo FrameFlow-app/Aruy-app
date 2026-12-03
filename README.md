@@ -4,6 +4,15 @@ Aruy conecta a trabajadores independientes de oficios en Quito que necesitan con
 
 Proyecto de los cursos Programación Móvil y Emprendimiento Tecnológico (PUCE). Lema: **la confianza que ofrecemos con los datos y la seguridad**.
 
+Con el apoyo de la **Unidad Educativa Fe y Alegría José María Vélaz**, aliado del proyecto.
+
+## Descargar
+
+- **APK estable (siempre la última versión):** https://github.com/FrameFlow-app/Aruy-app/releases/latest/download/aruy.apk
+- **Versión actual, v1.0.0:** https://github.com/FrameFlow-app/Aruy-app/releases/tag/v1.0.0
+- El APK se instala como **"Aruy (APK)"** y convive en el mismo celular con la versión de Google Play (tienen otro identificador y otra firma).
+- Aruy también está en **prueba cerrada de Google Play**.
+
 ## Equipo FrameFlow
 
 | Integrante | Rol |
@@ -25,7 +34,10 @@ API REST (Node.js + Express, en Render)
    └──► Supabase Storage: fotos de los trabajos y de perfil (solo WebP)
 ```
 
-- **App:** Kotlin, Jetpack Compose (Material 3), **Clean Architecture + MVVM** (capas `domain`, `data` y `ui`; el dominio es Kotlin puro con las **interfaces de los repositorios** y los **casos de uso**; los repositorios `*Impl` viven en `data`), flujo unidireccional de datos con `StateFlow`, Room (guardados, bloqueados y reportes en el teléfono), Retrofit + OkHttp, DataStore, Coil, ML Kit Image Labeling, corrutinas.
+- **App:** Kotlin, Jetpack Compose (Material 3), **Clean Architecture + MVVM** (capas `domain`, `data` y `ui`; el dominio es Kotlin puro con las **interfaces de los repositorios** y los **casos de uso**; los repositorios `*Impl` viven en `data`), flujo unidireccional de datos con `StateFlow`, Room (catálogo guardado en el teléfono, más favoritos, bloqueados, vistos, contactos y reportes), Retrofit + OkHttp, DataStore, Coil, ML Kit Image Labeling, corrutinas.
+- **Catálogo con Room como fuente única (offline-first):** la pantalla siempre lee de la base local y la red solo la actualiza, así el catálogo se ve también sin conexión. La base está en la **versión 3** y tiene una **migración real** de la 2 a la 3 (`Migraciones.kt`, con prueba instrumentada) que conserva favoritos, bloqueados y vistos.
+- **Navegación tipada:** cada pantalla es un destino `@Serializable` (`Destinos.kt`), sin rutas escritas a mano.
+- **Diseño:** Material 3 con **Google Fonts** descargables, **color dinámico (Material You)** en Android 12 o superior y **diseño adaptable** a teléfonos, tabletas y pantallas plegables con `WindowSizeClass` (columnas de tarjetas y ancho máximo de formularios según la ventana).
 - **Servidor:** carpeta `arruy-backend`. Node.js 20.9 o superior, Express 5, `pg`, `bcryptjs`, `jsonwebtoken`, `helmet`, `express-rate-limit`, `sharp` (convierte las fotos a WebP) y Swagger en `/docs`.
 - **Base de datos:** Neon (PostgreSQL). **Fotos:** Supabase Storage (bucket público `aruy-portafolio`; la base solo guarda la ruta).
 
@@ -74,6 +86,7 @@ Variables del archivo `.env` (nunca se sube a GitHub):
 |---|---|
 | `DATABASE_URL` | Conexión a Neon (PostgreSQL) |
 | `JWT_SECRET` | Clave para firmar las sesiones (larga y aleatoria) |
+| `SMTP_USER`, `SMTP_PASS` | Opcionales. Cuenta de Gmail (con contraseña de aplicación) que envía el código de recuperar la contraseña |
 | `JWT_EXPIRES_IN` | Opcional. Duración de la sesión (por defecto `30d`) |
 | `PORT` | Opcional. Puerto (Render lo define solo) |
 | `SUPABASE_URL` | Dirección del proyecto de Supabase |
@@ -90,6 +103,7 @@ Variables del archivo `.env` (nunca se sube a GitHub):
 | `emulador` | Servidor local del PC (`http://10.0.2.2:3000/`) |
 | `celular` | El servidor en la nube. Para usar uno local, poner `aruy.baseUrl=http://IP-DEL-PC:3000/` en `local.properties` |
 | `produccion` | El servidor en la nube (HTTPS obligatorio). Se puede cambiar con `aruy.prodUrl` en `local.properties` |
+| `github` | El servidor en la nube. Es el APK que se publica en GitHub Releases: se instala como "Aruy (APK)" (`applicationIdSuffix` `.apk`) y no pisa la versión de Play |
 
 3. Para generar un APK que sirva en cualquier celular y emulador (todos los procesadores):
 ```
@@ -97,12 +111,14 @@ Variables del archivo `.env` (nunca se sube a GitHub):
 ```
 El archivo queda en `app\build\outputs\apk\celular\debug\app-celular-debug.apk`. (El APK que genera el botón *Run* de Android Studio solo sirve para el celular conectado.)
 
-4. Para publicar: copiar `keystore.properties.example` como `keystore.properties` (no se sube) y generar el AAB firmado con la variante `produccion`.
+4. Para el APK de GitHub Releases: `.\gradlew.bat assembleGithubRelease` (necesita `keystore.properties`). El archivo queda en `app\build\outputs\apk\github\release\`; al publicarlo en el release se sube con el nombre `aruy.apk`, para que el enlace de "Descargar" no cambie.
+
+5. Para publicar en Play: copiar `keystore.properties.example` como `keystore.properties` (no se sube) y generar el AAB firmado con la variante `produccion`.
 
 ### Pruebas
 
-- **Servidor:** `npm test` en `arruy-backend` (49 pruebas: límites por cuenta, memoria de imágenes, sesión de 30 días, cuenta única, calificaciones, registro con mayoría de edad, solicitudes (enviar, responder, privacidad del teléfono), renovación de la sesión, mantenimiento de Supabase, apagado ordenado).
-- **App:** `.\gradlew.bat testCelularDebugUnitTest` (unas 190 pruebas unitarias: validación de fotos, casos de uso con repositorios falsos, fecha de nacimiento, foto de perfil y más).
+- **Servidor:** `npm test` en `arruy-backend` (76 pruebas, una de ellas omitida a propósito: límites por cuenta, memoria de imágenes, sesión de 30 días, cuenta única, calificaciones, registro con mayoría de edad, solicitudes (enviar, responder, privacidad del teléfono), renovación de la sesión, mantenimiento de Supabase, apagado ordenado).
+- **App:** `.\gradlew.bat testCelularDebugUnitTest` (246 pruebas unitarias: validación de fotos, casos de uso con repositorios falsos, fecha de nacimiento y su máscara, caché del catálogo, foto de perfil y más). La prueba instrumentada de la migración de Room (`MigracionTest`) necesita un emulador o celular: `.\gradlew.bat connectedCelularDebugAndroidTest`..
 
 ## API principal
 
@@ -112,6 +128,7 @@ Todo lo marcado con *token* necesita el encabezado `Authorization: Bearer <token
 |---|---|
 | `GET /health` | Estado del servidor |
 | `POST /auth/registro`, `POST /auth/login` | Crear cuenta e iniciar sesión |
+| `POST /auth/olvide`, `POST /auth/restablecer` | Pedir el código por correo y poner una contraseña nueva |
 | `GET /usuarios/yo` · `PATCH` · `DELETE` (token) | Mis datos, editarlos o eliminar mi cuenta |
 | `POST /usuarios/yo/foto` (token) | Foto de perfil (el servidor la deja en WebP de 512 px) |
 | `GET /perfiles/{id}` | Perfil público de un prestador |
@@ -131,7 +148,8 @@ Todo lo marcado con *token* necesita el encabezado `Authorization: Bearer <token
 - Las fotos se convierten a WebP, se les quita la información de ubicación (EXIF) y no pasan de 500 KB.
 - La clave secreta de Supabase solo existe en el servidor; la app nunca la ve.
 - Al eliminar la cuenta se borran los datos y las fotos.
-- **Pendiente de decidir:** el teléfono del prestador es público (se usa para el contacto por WhatsApp).
+- **Teléfonos:** en la app el teléfono del prestador no aparece en el catálogo ni en su perfil. El contratante lo ve solo cuando el prestador comparte su WhatsApp en el chat de una solicitud; el prestador ve el del contratante cuando la solicitud está aceptada.
+- **Pendiente en el servidor:** `GET /perfiles/{id}` es público y todavía devuelve el teléfono del prestador; falta quitarlo de esa respuesta.
 
 ## Despliegue
 
@@ -140,7 +158,7 @@ Todo lo marcado con *token* necesita el encabezado `Authorization: Bearer <token
 
 ## Limitaciones conocidas
 
-- Falta **recuperar la contraseña** (el servidor todavía no envía correos).
+- **Recuperar la contraseña** funciona con un código de 6 dígitos que vence en 15 minutos (`/auth/olvide` y `/auth/restablecer`). El servidor lo envía por correo con SMTP de Gmail solo si tiene `SMTP_USER` y `SMTP_PASS`; sin esas variables no se manda ningún correo.
 - Las notificaciones llegan con un retraso de hasta ~15 minutos (no son *push* en tiempo real: eso pediría Firebase).
 - La validación de fotos es un filtro de confianza, no una verificación del trabajo.
 - Las suscripciones de Aruy Pro son simuladas.
