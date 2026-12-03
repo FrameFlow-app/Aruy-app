@@ -106,6 +106,8 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+    // Los JSON de schemas/ alimentan a MigrationTestHelper en las pruebas instrumentadas
+    sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
 }
 
 ksp {
@@ -148,6 +150,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.room.testing) // MigrationTestHelper: prueba de migraciones
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
