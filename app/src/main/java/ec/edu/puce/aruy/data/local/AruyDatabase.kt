@@ -24,7 +24,7 @@ import ec.edu.puce.aruy.data.local.entity.VistoEntity
         VistoEntity::class,
         ServicioCacheEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AruyDatabase : RoomDatabase() {

@@ -104,6 +104,34 @@ class PrestadorRepositoryTest {
     }
 
     @Test
+    fun otros_envia_categoria_otro_al_crear_y_al_editar() = runBlocking {
+        servidor.enqueue(MockResponse().setResponseCode(201).setBody(servicioJson))
+        servidor.enqueue(MockResponse().setBody(servicioJson))
+        servidor.enqueue(MockResponse().setBody(servicioJson))
+
+        val datos = DatosServicio("Bicis", "Arreglo bicicletas", CategoriaServicio.OTROS, null, true, " Arreglo de bicicletas ")
+        repositorio.crear(datos)
+        repositorio.editar("s1", datos)
+        repositorio.editar("s1", datos.copy(categoria = CategoriaServicio.PINTURA))
+
+        val crear = JsonParser.parseString(servidor.takeRequest().body.readUtf8()).asJsonObject
+        assertEquals("Arreglo de bicicletas", crear.get("categoria_otro").asString)
+        val editar = JsonParser.parseString(servidor.takeRequest().body.readUtf8()).asJsonObject
+        assertEquals("Arreglo de bicicletas", editar.get("categoria_otro").asString)
+        // al salir de OTROS el texto se borra con null
+        val cambio = JsonParser.parseString(servidor.takeRequest().body.readUtf8()).asJsonObject
+        assertTrue(cambio.get("categoria_otro").isJsonNull)
+    }
+
+    @Test
+    fun una_categoria_normal_no_envia_categoria_otro_al_crear() = runBlocking {
+        servidor.enqueue(MockResponse().setResponseCode(201).setBody(servicioJson))
+        repositorio.crear(DatosServicio("Instalación", "Instalo breakers", CategoriaServicio.ELECTRICIDAD, null, true, "texto suelto"))
+        val cuerpo = JsonParser.parseString(servidor.takeRequest().body.readUtf8()).asJsonObject
+        assertTrue(!cuerpo.has("categoria_otro"))
+    }
+
+    @Test
     fun editar_sin_precio_envia_null_para_borrarlo() = runBlocking {
         servidor.enqueue(MockResponse().setBody(servicioJson))
 

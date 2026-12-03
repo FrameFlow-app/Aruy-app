@@ -17,8 +17,13 @@ data class PrestadorPublico(
     val aniosExperiencia: Int?,
     val disponible: Boolean,
     val promedio: Double?,
-    val totalCalificaciones: Int
-)
+    val totalCalificaciones: Int,
+    /** Todos sus oficios (hasta 3); [oficio] es el principal. */
+    val oficios: List<String> = listOfNotNull(oficio.takeIf { it.isNotBlank() })
+) {
+    /** Los oficios unidos para mostrarlos en una línea: "Limpieza · Cocina". */
+    val oficiosTexto: String get() = oficios.joinToString(" · ")
+}
 
 /** Un servicio con los datos de quien lo ofrece. `prestador` es null si el backend aún no los entrega. */
 data class ServicioConPrestador(

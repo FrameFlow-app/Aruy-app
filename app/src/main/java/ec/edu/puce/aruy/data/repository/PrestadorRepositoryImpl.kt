@@ -7,6 +7,7 @@ import ec.edu.puce.aruy.data.mapper.toDomain
 import ec.edu.puce.aruy.data.remote.api.PrestadorApi
 import ec.edu.puce.aruy.data.remote.api.ServicioApi
 import ec.edu.puce.aruy.data.remote.dto.CrearServicioRequest
+import ec.edu.puce.aruy.domain.model.CategoriaServicio
 import ec.edu.puce.aruy.domain.model.DatosServicio
 import ec.edu.puce.aruy.domain.model.FotoPortafolio
 import ec.edu.puce.aruy.domain.model.Servicio
@@ -44,7 +45,8 @@ class PrestadorRepositoryImpl(
                 descripcion = datos.descripcion.trim(),
                 categoria = datos.categoria.name,
                 precioReferencial = datos.precio,
-                disponible = datos.disponible
+                disponible = datos.disponible,
+                categoriaOtro = datos.textoOtro()
             )
         ).toDomain()
 
@@ -119,6 +121,13 @@ class PrestadorRepositoryImpl(
             addProperty("categoria", datos.categoria.name)
             if (datos.precio == null) add("precio_referencial", JsonNull.INSTANCE) else addProperty("precio_referencial", datos.precio)
             addProperty("disponible", datos.disponible)
+            // Si cambia de OTROS a otra categoría, el texto viaja como null para borrarlo
+            val otro = datos.textoOtro()
+            if (otro == null) add("categoria_otro", JsonNull.INSTANCE) else addProperty("categoria_otro", otro)
         }
+
+        /** El texto de "Otros" solo viaja si la categoría es OTROS. */
+        private fun DatosServicio.textoOtro(): String? =
+            if (categoria == CategoriaServicio.OTROS) categoriaOtro?.trim()?.takeIf { it.isNotEmpty() } else null
     }
 }

@@ -83,19 +83,21 @@ class PerfilYSuscripcionTest {
     fun editar_el_perfil_vacio_borra_la_descripcion_y_los_anios() = runBlocking {
         servidor.enqueue(
             MockResponse().setBody(
-                """{"id":"p1","usuario_id":"u1","oficio_principal":"Plomero","zona_cobertura":"Sur","disponible":true}"""
+                """{"id":"p1","usuario_id":"u1","oficio_principal":"Plomero","oficios":["Plomero","Cocina"],"zona_cobertura":"Sur","disponible":true}"""
             )
         )
 
-        val perfil = perfiles.actualizarMiPerfil(DatosPerfilPrestador(" Plomero ", "Sur", "  ", null))
+        val perfil = perfiles.actualizarMiPerfil(DatosPerfilPrestador(listOf(" Plomero ", "Cocina"), "Sur", "  ", null))
 
         val peticion = servidor.takeRequest()
         assertEquals("/perfiles/yo", peticion.path)
         val cuerpo = JsonParser.parseString(peticion.body.readUtf8()).asJsonObject
         assertEquals("Plomero", cuerpo.get("oficio_principal").asString)
+        assertEquals(listOf("Plomero", "Cocina"), cuerpo.getAsJsonArray("oficios").map { it.asString })
         assertTrue(cuerpo.get("descripcion_profesional").isJsonNull)
         assertTrue(cuerpo.get("anios_experiencia").isJsonNull)
         assertEquals("Plomero", perfil.oficioPrincipal)
+        assertEquals(listOf("Plomero", "Cocina"), perfil.oficios)
     }
 
     @Test

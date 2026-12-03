@@ -39,6 +39,47 @@ class MapperTest {
     }
 
     @Test
+    fun categoria_otro_llega_en_el_servicio_y_se_limpia() {
+        val json = """{"id":"s1","prestador_id":"p1","titulo":"Bici","descripcion":"Arreglo","categoria":"OTROS","categoria_otro":" Arreglo de bicicletas "}"""
+        val servicio = gson.fromJson(json, ServicioDto::class.java).toDomain()
+        assertEquals("Arreglo de bicicletas", servicio.categoriaOtro)
+        assertEquals("Arreglo de bicicletas", servicio.nombreCategoria)
+    }
+
+    @Test
+    fun sin_categoria_otro_se_muestra_la_etiqueta_de_la_categoria() {
+        val conOtroNulo = gson.fromJson("""{"id":"s1","prestador_id":"p1","titulo":"T","descripcion":"D","categoria":"OTROS","categoria_otro":null}""", ServicioDto::class.java).toDomain()
+        assertNull(conOtroNulo.categoriaOtro)
+        assertEquals("Otros", conOtroNulo.nombreCategoria)
+        val plomeria = gson.fromJson("""{"id":"s1","prestador_id":"p1","titulo":"T","descripcion":"D","categoria":"PLOMERIA","categoria_otro":"x"}""", ServicioDto::class.java).toDomain()
+        assertEquals("Plomería", plomeria.nombreCategoria)
+    }
+
+    @Test
+    fun las_19_categorias_del_servidor_se_reconocen() {
+        val nombres = "PLOMERIA ELECTRICIDAD ALBANILERIA PINTURA CARPINTERIA CERRAJERIA LIMPIEZA JARDINERIA BELLEZA TECNOLOGIA " +
+            "MECANICA COCINA COSTURA MASCOTAS CLASES CUIDADO MUDANZAS EVENTOS OTROS"
+        assertEquals(nombres.split(" "), CategoriaServicio.entries.map { it.name })
+        assertEquals("Cuidado de personas", CategoriaServicio.CUIDADO.etiqueta)
+    }
+
+    @Test
+    fun el_perfil_trae_todos_los_oficios_y_el_principal_es_el_primero() {
+        val json = """{"id":"p1","oficio_principal":"Limpieza","oficios":["Limpieza","Cocina","Arreglo de bicicletas"]}"""
+        val perfil = gson.fromJson(json, PerfilPublicoDto::class.java).toDomain()
+        assertEquals(listOf("Limpieza", "Cocina", "Arreglo de bicicletas"), perfil.oficios)
+        assertEquals("Limpieza", perfil.oficio)
+        assertEquals("Limpieza · Cocina · Arreglo de bicicletas", perfil.oficiosTexto)
+    }
+
+    @Test
+    fun un_perfil_sin_oficios_usa_el_oficio_principal() {
+        val perfil = gson.fromJson("""{"id":"p1","oficio_principal":"Plomería"}""", PerfilPublicoDto::class.java).toDomain()
+        assertEquals(listOf("Plomería"), perfil.oficios)
+        assertTrue(gson.fromJson("""{"id":"p1"}""", PerfilPublicoDto::class.java).toDomain().oficios.isEmpty())
+    }
+
+    @Test
     fun un_perfil_con_datos_faltantes_no_rompe_la_app() {
         val perfil = gson.fromJson("""{"id":"p1"}""", PerfilPublicoDto::class.java).toDomain()
         assertEquals("Prestador", perfil.nombre)
@@ -100,7 +141,7 @@ class MapperTest {
 
     @Test
     fun un_rol_o_estado_desconocido_no_rompe_el_usuario() {
-        val usuario = UsuarioDto("u1", "Ana Mora", "0998765432", "ADMIN", "OTRO_ESTADO").toDomain()
+        val usuario = UsuarioDto("u1", "Ana Mora", "0998765432", "SUPERVISOR", "OTRO_ESTADO").toDomain()
         assertEquals(RolUsuario.CONTRATANTE, usuario.rol)
         assertEquals(EstadoVerificacion.NO_SOLICITADA, usuario.estadoVerificacion)
         assertTrue(usuario.activo)

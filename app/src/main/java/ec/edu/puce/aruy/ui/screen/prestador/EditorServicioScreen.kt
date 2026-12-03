@@ -149,6 +149,18 @@ fun EditorServicioScreen(
                             }
                         }
                         ui.errorCategoria?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                        if (ui.categoria == CategoriaServicio.OTROS) {
+                            AruyCampo(
+                                valor = ui.categoriaOtro,
+                                onValor = viewModel::cambiarCategoriaOtro,
+                                etiqueta = "¿Qué servicio ofreces?",
+                                placeholder = "Ejemplo: Arreglo de bicicletas",
+                                ayuda = "${ui.categoriaOtro.length} / ${ValidacionesServicio.CATEGORIA_OTRO_MAX}",
+                                error = ui.errorCategoriaOtro,
+                                maxCaracteres = ValidacionesServicio.CATEGORIA_OTRO_MAX,
+                                teclado = KeyboardOptions(imeAction = ImeAction.Next)
+                            )
+                        }
                     }
 
                     AruyCampo(

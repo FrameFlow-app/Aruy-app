@@ -72,11 +72,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import ec.edu.puce.aruy.domain.model.DatosRegistro
-import ec.edu.puce.aruy.domain.model.CategoriaServicio
 import ec.edu.puce.aruy.domain.model.RolUsuario
+import ec.edu.puce.aruy.domain.validation.Oficios
 import ec.edu.puce.aruy.domain.validation.Validaciones
 import ec.edu.puce.aruy.ui.components.AruyCampo
 import ec.edu.puce.aruy.ui.components.AruyChip
+import ec.edu.puce.aruy.ui.components.SelectorOficios
+import ec.edu.puce.aruy.ui.components.rememberOficiosElegidos
 import ec.edu.puce.aruy.ui.components.BarraSuperior
 import ec.edu.puce.aruy.ui.components.BotonRelleno
 import ec.edu.puce.aruy.ui.components.BotonTexto
@@ -110,7 +112,7 @@ fun RegistroScreen(
     val accionesFoto = rememberAccionesFoto { uri, desdeCamara -> fotoUri = uri; fotoDesdeCamara = desdeCamara }
     var password by rememberSaveable { mutableStateOf("") }
     var verPassword by rememberSaveable { mutableStateOf(false) }
-    var oficio by rememberSaveable { mutableStateOf<CategoriaServicio?>(null) }
+    var oficios by rememberOficiosElegidos()
     var zona by rememberSaveable { mutableStateOf(ZONAS.first()) }
     var acepta by rememberSaveable { mutableStateOf(false) }
     // controla el cuadro que muestra la Política de Privacidad
@@ -144,7 +146,7 @@ fun RegistroScreen(
         val nacimiento = Validaciones.fechaNacimiento(Validaciones.formatearFecha(fechaNacimiento))
         errorFecha = nacimiento.error
         errorPassword = Validaciones.password(password)
-        errorOficio = if (rol == RolUsuario.PRESTADOR && oficio == null) "Elige qué servicio ofreces." else null
+        errorOficio = if (rol == RolUsuario.PRESTADOR) Oficios.validar(oficios) else null
         errorAcepta = if (!acepta) "Para crear tu cuenta acepta la Política de Privacidad." else null
         val hayError = listOf(errorNombre, errorCorreo, errorCelular, errorFecha, errorPassword, errorOficio, errorAcepta)
             .any { it != null }
@@ -156,7 +158,7 @@ fun RegistroScreen(
                     celular = celular,
                     password = password,
                     rol = rol,
-                    oficio = oficio?.etiqueta,
+                    oficios = if (rol == RolUsuario.PRESTADOR) Oficios.limpiar(oficios) else emptyList(),
                     zona = zona,
                     fechaNacimiento = nacimiento.fecha
                 ),
@@ -275,22 +277,11 @@ fun RegistroScreen(
                 )
 
                 if (rol == RolUsuario.PRESTADOR) {
-                    Text("¿Qué servicio ofreces?", style = MaterialTheme.typography.titleMedium)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CategoriaServicio.entries.forEach { categoria ->
-                            AruyChip(
-                                texto = categoria.etiqueta,
-                                seleccionado = oficio == categoria,
-                                onClick = { oficio = categoria; errorOficio = null }
-                            )
-                        }
-                    }
-                    errorOficio?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    }
+                    SelectorOficios(
+                        elegidos = oficios,
+                        onCambio = { oficios = it; errorOficio = null },
+                        error = errorOficio
+                    )
 
                     Text("Tu zona en Quito", style = MaterialTheme.typography.titleMedium)
                     FlowRow(

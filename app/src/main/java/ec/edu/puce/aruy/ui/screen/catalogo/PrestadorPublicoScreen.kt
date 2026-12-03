@@ -117,7 +117,7 @@ fun PrestadorPublicoScreen(
                             AruyAvatar(nombre, tamano = 88.dp, fotoUrl = prestador?.fotoPerfil)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Espacios.xs)) {
                                 Text(nombre, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-                                prestador?.oficio?.takeIf { it.isNotBlank() }?.let {
+                                prestador?.oficiosTexto?.takeIf { it.isNotBlank() }?.let {
                                     Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }

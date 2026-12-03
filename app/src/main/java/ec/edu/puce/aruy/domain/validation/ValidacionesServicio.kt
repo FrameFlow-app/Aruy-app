@@ -8,6 +8,7 @@ object ValidacionesServicio {
 
     const val TITULO_MAX = 60
     const val DESCRIPCION_MAX = 500
+    const val CATEGORIA_OTRO_MAX = 60
     const val PRECIO_MAX = 10_000.0
     const val FOTOS_MIN = 1
 
@@ -37,6 +38,17 @@ object ValidacionesServicio {
 
     fun categoria(valor: CategoriaServicio?): String? =
         if (valor != null) null else "Elige la categoría del servicio."
+
+    /** Con la categoría OTROS hay que decir qué servicio es (de 1 a 60 caracteres); con otra categoría no se pide. */
+    fun categoriaOtro(categoria: CategoriaServicio?, texto: String?): String? {
+        if (categoria != CategoriaServicio.OTROS) return null
+        val limpio = texto.orEmpty().trim()
+        return when {
+            limpio.isEmpty() -> "Escribe qué servicio ofreces."
+            limpio.length > CATEGORIA_OTRO_MAX -> "Usa máximo $CATEGORIA_OTRO_MAX letras."
+            else -> null
+        }
+    }
 
     /** El precio es opcional; si se escribe debe ser mayor que 0 y menor que 10 000. */
     data class Precio(val valor: Double?, val error: String?)

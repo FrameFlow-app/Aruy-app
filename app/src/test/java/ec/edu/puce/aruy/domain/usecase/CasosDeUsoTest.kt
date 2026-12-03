@@ -184,17 +184,17 @@ class CasosDeUsoTest {
     @Test
     fun activar_el_perfil_de_prestador_usa_la_misma_cuenta_y_devuelve_la_sesion_de_prestador() = runBlocking {
         val auth = AuthFalso()
-        val sesion = ActivarPerfilPrestadorUseCase(auth)(DatosPrestador("Manicure", "Norte", aniosExperiencia = 3))
+        val sesion = ActivarPerfilPrestadorUseCase(auth)(DatosPrestador(listOf("Manicure"), "Norte", aniosExperiencia = 3))
         assertEquals(RolUsuario.PRESTADOR, sesion.usuario.rol)
         assertEquals("perfil-nuevo", sesion.perfilPrestadorId)
         assertEquals("u1", sesion.usuario.id)
-        assertEquals("Manicure", auth.prestadorRecibido?.oficio)
+        assertEquals(listOf("Manicure"), auth.prestadorRecibido?.oficios)
     }
 
     @Test
     fun activar_el_perfil_sin_oficio_o_sin_zona_se_rechaza_y_no_llega_al_repositorio() = runBlocking {
         val auth = AuthFalso()
-        for (datos in listOf(DatosPrestador("", "Norte"), DatosPrestador("Manicure", "   "))) {
+        for (datos in listOf(DatosPrestador(emptyList(), "Norte"), DatosPrestador(listOf("Manicure"), "   "))) {
             try {
                 ActivarPerfilPrestadorUseCase(auth)(datos)
                 fail("Debía rechazar $datos")

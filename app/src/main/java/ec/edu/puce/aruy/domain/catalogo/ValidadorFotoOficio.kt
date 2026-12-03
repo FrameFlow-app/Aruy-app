@@ -157,9 +157,28 @@ object ValidadorFotoOficio {
         CategoriaServicio.ALBANILERIA -> ESCENA_HOGAR + setOf("wheelbarrow", "soil", "sand", "rock", "infrastructure", "factory")
         CategoriaServicio.PINTURA -> ESCENA_HOGAR + setOf("watercolor paint", "roller")
         CategoriaServicio.CARPINTERIA -> ESCENA_HOGAR + setOf("drawer", "shelf", "desk", "chair", "bench", "armrest")
+        CategoriaServicio.CERRAJERIA -> ESCENA_HOGAR + setOf("metal", "door", "window", "chain")
         CategoriaServicio.BELLEZA -> ETIQUETAS_BELLEZA
+        // Las categorías que ya tienen una familia (por palabras del título) usan sus mismas etiquetas
+        CategoriaServicio.LIMPIEZA -> familia("limpi")
+        CategoriaServicio.JARDINERIA -> familia("jardin")
+        CategoriaServicio.TECNOLOGIA -> familia("aplicac")
+        CategoriaServicio.MECANICA -> familia("mecanic")
+        CategoriaServicio.COCINA -> familia("cocin")
+        CategoriaServicio.COSTURA -> familia("costur")
+        CategoriaServicio.MASCOTAS -> familia("veterin")
+        CategoriaServicio.CLASES -> familia("clase")
+        CategoriaServicio.CUIDADO -> familia("ninera")
+        CategoriaServicio.MUDANZAS -> familia("mudanza")
+        CategoriaServicio.EVENTOS -> familia("evento")
         CategoriaServicio.OTROS, null -> emptySet()
     }
+
+    /** Etiquetas de la familia que se reconoce por la palabra [raiz]. */
+    private fun familia(raiz: String): Set<String> = FAMILIAS.first { raiz in it.raices }.etiquetas
+
+    /** Categorías donde la calle es parte del trabajo. */
+    private val CATEGORIAS_CON_CALLE = setOf(CategoriaServicio.MECANICA, CategoriaServicio.MUDANZAS, CategoriaServicio.EVENTOS)
 
     /** Calle y ciudad (etiqueta exacta): una foto con esto se rechaza, salvo que haya una obra o sea mecánica/transporte/eventos. */
     private val CALLE = setOf("road", "asphalt", "skyline", "skyscraper")
@@ -195,8 +214,8 @@ object ValidadorFotoOficio {
         val familias = FAMILIAS.filter { f -> tokens.any { t -> t in f.exactas || f.raices.any { t.startsWith(it) } } }
         val esperadas = (etiquetasDeCategoria(categoria) + familias.flatMap { it.etiquetas }).toSet()
 
-        val permiteRetratos = categoria == CategoriaServicio.BELLEZA || familias.any { it.retratos }
-        val permiteCalle = familias.any { it.calle }
+        val permiteRetratos = categoria == CategoriaServicio.BELLEZA || categoria == CategoriaServicio.EVENTOS || familias.any { it.retratos }
+        val permiteCalle = categoria in CATEGORIAS_CON_CALLE || familias.any { it.calle }
         val hayRetrato = "selfie" in originales && !permiteRetratos
         val hayCalle = !permiteCalle && "construction" !in originales && originales.any { it in CALLE }
 

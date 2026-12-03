@@ -58,6 +58,9 @@ data class EditorUi(
     val titulo: String = "",
     val descripcion: String = "",
     val categoria: CategoriaServicio? = null,
+    /** "¿Qué servicio ofreces?": solo se pide y se envía si la categoría es OTROS. */
+    val categoriaOtro: String = "",
+    val errorCategoriaOtro: String? = null,
     val precio: String = "",
     val disponible: Boolean = true,
     val errorTitulo: String? = null,
@@ -125,6 +128,7 @@ class EditorServicioViewModel(
                         titulo = servicio.titulo,
                         descripcion = servicio.descripcion,
                         categoria = servicio.categoria,
+                        categoriaOtro = servicio.categoriaOtro.orEmpty(),
                         precio = servicio.precioReferencial?.let(::textoDePrecio).orEmpty(),
                         disponible = servicio.disponible,
                         fotosGuardadas = fotos
@@ -148,6 +152,7 @@ class EditorServicioViewModel(
                     titulo = borrador.titulo,
                     descripcion = borrador.descripcion,
                     categoria = borrador.categoria?.let { c -> runCatching { CategoriaServicio.valueOf(c) }.getOrNull() },
+                    categoriaOtro = borrador.categoriaOtro,
                     precio = borrador.precio,
                     disponible = borrador.disponible
                 )
@@ -158,7 +163,9 @@ class EditorServicioViewModel(
 
     fun cambiarTitulo(valor: String) = cambiar { it.copy(titulo = valor.take(ValidacionesServicio.TITULO_MAX), errorTitulo = null) }
     fun cambiarDescripcion(valor: String) = cambiar { it.copy(descripcion = valor.take(ValidacionesServicio.DESCRIPCION_MAX), errorDescripcion = null) }
-    fun cambiarCategoria(valor: CategoriaServicio) = cambiar { it.copy(categoria = valor, errorCategoria = null) }
+    fun cambiarCategoria(valor: CategoriaServicio) = cambiar { it.copy(categoria = valor, errorCategoria = null, errorCategoriaOtro = null) }
+    fun cambiarCategoriaOtro(valor: String) =
+        cambiar { it.copy(categoriaOtro = valor.take(ValidacionesServicio.CATEGORIA_OTRO_MAX), errorCategoriaOtro = null) }
     fun cambiarPrecio(valor: String) = cambiar { it.copy(precio = valor.take(7), errorPrecio = null) }
     fun cambiarDisponible(valor: Boolean) = cambiar { it.copy(disponible = valor) }
 
@@ -179,7 +186,7 @@ class EditorServicioViewModel(
         guardadoDelBorrador = viewModelScope.launch {
             delay(500)
             val u = _ui.value
-            runCatching { borradores.guardar(id, BorradorServicio(u.titulo, u.descripcion, u.categoria?.name, u.precio, u.disponible)) }
+            runCatching { borradores.guardar(id, BorradorServicio(u.titulo, u.descripcion, u.categoria?.name, u.precio, u.disponible, u.categoriaOtro)) }
         }
     }
 
@@ -286,16 +293,17 @@ class EditorServicioViewModel(
             errorTitulo = ValidacionesServicio.titulo(u.titulo),
             errorDescripcion = ValidacionesServicio.descripcion(u.descripcion),
             errorCategoria = ValidacionesServicio.categoria(u.categoria),
+            errorCategoriaOtro = ValidacionesServicio.categoriaOtro(u.categoria, u.categoriaOtro),
             errorPrecio = precio.error,
             errorFotos = ValidacionesServicio.fotos(u.totalFotos)
         )
         _ui.value = errores
         errores.errorFotos?.let { _mensajes.tryEmit(Aviso.error(it)) }
-        if (listOf(errores.errorTitulo, errores.errorDescripcion, errores.errorCategoria, errores.errorPrecio, errores.errorFotos).any { it != null }) return
+        if (listOf(errores.errorTitulo, errores.errorDescripcion, errores.errorCategoria, errores.errorCategoriaOtro, errores.errorPrecio, errores.errorFotos).any { it != null }) return
 
         val categoria = u.categoria ?: return
         val titulo = ValidacionesServicio.normalizarTitulo(u.titulo)
-        val datos = DatosServicio(titulo, u.descripcion, categoria, precio.valor, u.disponible)
+        val datos = DatosServicio(titulo, u.descripcion, categoria, precio.valor, u.disponible, u.categoriaOtro.trim().takeIf { categoria == CategoriaServicio.OTROS })
         _ui.update { it.copy(titulo = titulo, guardando = true, progreso = if (it.esEdicion) "Guardando…" else "Publicando…") }
         viewModelScope.launch {
             try {

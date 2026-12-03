@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Card
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -92,13 +93,16 @@ fun AruyChip(
     texto: String,
     seleccionado: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Ícono al final del chip (por ejemplo una "x" para quitarlo). */
+    iconoFinal: ImageVector? = null
 ) {
     val esquema = MaterialTheme.colorScheme
     FilterChip(
         selected = seleccionado,
         onClick = onClick,
         label = { Text(texto, style = MaterialTheme.typography.labelLarge) },
+        trailingIcon = iconoFinal?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(18.dp)) } },
         modifier = modifier.heightIn(min = 48.dp),
         shape = FormaPildora,
         colors = FilterChipDefaults.filterChipColors(

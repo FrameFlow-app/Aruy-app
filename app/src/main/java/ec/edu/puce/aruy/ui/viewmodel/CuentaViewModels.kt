@@ -15,6 +15,7 @@ import ec.edu.puce.aruy.domain.model.EstadoSesion
 import ec.edu.puce.aruy.domain.model.RolUsuario
 import ec.edu.puce.aruy.domain.model.Suscripcion
 import ec.edu.puce.aruy.domain.model.TipoPlan
+import ec.edu.puce.aruy.domain.validation.Oficios
 import ec.edu.puce.aruy.domain.validation.Validaciones
 import ec.edu.puce.aruy.domain.validation.ValidacionesPerfil
 import ec.edu.puce.aruy.ui.components.Aviso
@@ -44,7 +45,7 @@ data class EditarPerfilUi(
     val subiendoFoto: Boolean = false,
     val nombre: String = "",
     val celular: String = "",
-    val oficio: String = "",
+    val oficios: List<String> = emptyList(),
     val zona: String = "",
     val descripcion: String = "",
     val anios: String = "",
@@ -88,7 +89,7 @@ class EditarPerfilViewModel(
                         fotoPerfil = datos.usuario.fotoPerfil,
                         nombre = datos.usuario.nombre,
                         celular = datos.usuario.telefono,
-                        oficio = perfil?.oficioPrincipal.orEmpty(),
+                        oficios = perfil?.oficios.orEmpty(),
                         zona = perfil?.zonaCobertura.orEmpty(),
                         descripcion = perfil?.descripcionProfesional.orEmpty(),
                         anios = perfil?.aniosExperiencia?.toString().orEmpty()
@@ -106,7 +107,7 @@ class EditarPerfilViewModel(
 
     fun cambiarNombre(v: String) = _ui.update { it.copy(nombre = v.take(Validaciones.NOMBRE_MAX), errorNombre = null) }
     fun cambiarCelular(v: String) = _ui.update { it.copy(celular = v.take(20), errorCelular = null) }
-    fun cambiarOficio(v: String) = _ui.update { it.copy(oficio = v.take(ValidacionesPerfil.OFICIO_MAX), errorOficio = null) }
+    fun cambiarOficios(v: List<String>) = _ui.update { it.copy(oficios = v, errorOficio = null) }
     fun cambiarZona(v: String) = _ui.update { it.copy(zona = v.take(ValidacionesPerfil.ZONA_MAX), errorZona = null) }
     fun cambiarDescripcion(v: String) = _ui.update { it.copy(descripcion = v.take(ValidacionesPerfil.DESCRIPCION_MAX)) }
     fun cambiarAnios(v: String) = _ui.update { it.copy(anios = v.take(2), errorAnios = null) }
@@ -164,7 +165,7 @@ class EditarPerfilViewModel(
         val validado = u.copy(
             errorNombre = Validaciones.nombre(u.nombre),
             errorCelular = Validaciones.celular(u.celular),
-            errorOficio = if (u.esPrestador) ValidacionesPerfil.oficio(u.oficio) else null,
+            errorOficio = if (u.esPrestador) Oficios.validar(u.oficios) else null,
             errorZona = if (u.esPrestador) ValidacionesPerfil.zona(u.zona) else null,
             errorAnios = if (u.esPrestador) anios.error else null
         )
@@ -177,7 +178,7 @@ class EditarPerfilViewModel(
                 val usuario = repositorio.actualizarMisDatos(u.nombre, u.celular)
                 sesion.actualizarUsuario(usuario)
                 if (u.esPrestador) {
-                    repositorio.actualizarMiPerfil(DatosPerfilPrestador(u.oficio, u.zona, u.descripcion, anios.valor))
+                    repositorio.actualizarMiPerfil(DatosPerfilPrestador(Oficios.limpiar(u.oficios), u.zona, u.descripcion, anios.valor))
                 }
                 _ui.update { it.copy(guardando = false, finalizado = true) }
                 _mensajes.tryEmit(Aviso.exito("Cambios guardados."))

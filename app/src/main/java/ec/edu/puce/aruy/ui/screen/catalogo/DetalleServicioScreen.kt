@@ -239,7 +239,7 @@ fun DetalleServicioScreen(
                             Column {
                                 Text(item.nombrePrestador, style = MaterialTheme.typography.titleMedium)
                                 val detalle = listOfNotNull(
-                                    item.prestador?.oficio?.takeIf { it.isNotBlank() },
+                                    item.prestador?.oficiosTexto?.takeIf { it.isNotBlank() },
                                     item.prestador?.aniosExperiencia?.let { "$it años de experiencia" }
                                 ).joinToString(" · ")
                                 if (detalle.isNotEmpty()) {
@@ -255,7 +255,7 @@ fun DetalleServicioScreen(
                         }
                     }
                     when (pestana) {
-                        0 -> PestanaServicio(item.servicio.descripcion, item.servicio.categoria.etiqueta, item.prestador?.zona, item.prestador?.descripcion, item.nombrePrestador)
+                        0 -> PestanaServicio(item.servicio.descripcion, item.servicio.nombreCategoria, item.prestador?.zona, item.prestador?.descripcion, item.nombrePrestador)
                         1 -> PestanaTrabajos(ui.fotos, onAbrirFoto = { fotoAbierta = it })
                         else -> PestanaOpiniones(
                             opiniones = ui.opiniones,
