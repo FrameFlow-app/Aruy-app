@@ -146,4 +146,9 @@ class MapperTest {
         assertEquals(EstadoVerificacion.NO_SOLICITADA, usuario.estadoVerificacion)
         assertTrue(usuario.activo)
     }
+
+    @Test
+    fun el_rol_ADMIN_se_reconoce() {
+        assertEquals(RolUsuario.ADMIN, UsuarioDto("u1", "Ana Mora", "0998765432", "ADMIN", "NO_SOLICITADA").toDomain().rol)
+    }
 }

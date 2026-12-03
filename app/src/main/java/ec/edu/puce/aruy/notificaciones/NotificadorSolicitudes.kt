@@ -30,7 +30,13 @@ class NotificadorSolicitudes(private val contexto: Context) {
             val canal = NotificationChannel(CANAL, "Solicitudes", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Avisos cuando te piden un servicio o responden tu solicitud"
             }
-            contexto.getSystemService(NotificationManager::class.java).createNotificationChannel(canal)
+            val administrador = contexto.getSystemService(NotificationManager::class.java)
+            administrador.createNotificationChannel(canal)
+            administrador.createNotificationChannel(
+                NotificationChannel(CANAL_MONITOREO, "Monitoreo", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Avisos al administrador cuando la base de datos, las fotos o el servidor se están llenando"
+                }
+            )
         }
     }
 
@@ -47,17 +53,22 @@ class NotificadorSolicitudes(private val contexto: Context) {
         return yo.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
     }
 
+    fun mostrar(aviso: TextoAviso) = publicar(CANAL, ID_BASE + aviso.clave, Rutas.SOLICITUDES, aviso)
+
+    /** "Aruy: atención" para el administrador; al tocarlo se abre el monitoreo. */
+    fun mostrarMonitoreo(aviso: TextoAviso) = publicar(CANAL_MONITOREO, ID_MONITOREO + aviso.clave, Rutas.MONITOREO, aviso)
+
     @SuppressLint("MissingPermission") // se comprueba en puedeNotificar()
-    fun mostrar(aviso: TextoAviso) {
+    private fun publicar(canal: String, id: Int, ruta: String, aviso: TextoAviso) {
         if (!puedeNotificar()) return
         val abrir = Intent(contexto, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(MainActivity.EXTRA_ABRIR, Rutas.SOLICITUDES)
+            putExtra(MainActivity.EXTRA_ABRIR, ruta)
         }
         val pendiente = PendingIntent.getActivity(
-            contexto, ID_BASE + aviso.clave, abrir, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            contexto, id, abrir, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notificacion = NotificationCompat.Builder(contexto, CANAL)
+        val notificacion = NotificationCompat.Builder(contexto, canal)
             .setSmallIcon(R.drawable.ic_notificacion)
             .setContentTitle(aviso.titulo)
             .setContentText(aviso.texto)
@@ -67,7 +78,7 @@ class NotificadorSolicitudes(private val contexto: Context) {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
         try {
-            NotificationManagerCompat.from(contexto).notify(ID_BASE + aviso.clave, notificacion)
+            NotificationManagerCompat.from(contexto).notify(id, notificacion)
         } catch (e: SecurityException) {
             // el permiso se retiró justo ahora: no pasa nada
         }
@@ -75,6 +86,8 @@ class NotificadorSolicitudes(private val contexto: Context) {
 
     private companion object {
         const val CANAL = "solicitudes"
+        const val CANAL_MONITOREO = "monitoreo"
         const val ID_BASE = 7100
+        const val ID_MONITOREO = 7200
     }
 }

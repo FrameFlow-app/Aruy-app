@@ -139,7 +139,7 @@ fun PrestadorPublicoScreen(
                         }
                     }
                     // Sin WhatsApp directo: la conversación empieza al solicitar un servicio, dentro de Aruy
-                    if (ui.servicios.isNotEmpty()) {
+                    if (ui.servicios.isNotEmpty() && rol != RolNavegacion.ADMIN) {
                         BotonRelleno(
                             texto = if (ui.servicios.size == 1) "Solicitar este servicio" else "Elegir un servicio",
                             onClick = {

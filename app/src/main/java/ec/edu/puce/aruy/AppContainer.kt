@@ -14,6 +14,7 @@ import ec.edu.puce.aruy.domain.usecase.PedirCodigoUseCase
 import ec.edu.puce.aruy.domain.usecase.RestablecerContrasenaUseCase
 import ec.edu.puce.aruy.notificaciones.ProgramadorAvisos
 import ec.edu.puce.aruy.notificaciones.NotificadorSolicitudes
+import ec.edu.puce.aruy.notificaciones.AlertasAdminStore
 import ec.edu.puce.aruy.notificaciones.AvisosSolicitudesStore
 import ec.edu.puce.aruy.domain.usecase.ObtenerSolicitudesUseCase
 import ec.edu.puce.aruy.domain.usecase.ObtenerResumenSolicitudesUseCase
@@ -57,6 +58,9 @@ import ec.edu.puce.aruy.domain.usecase.PublicarServicioUseCase
 import ec.edu.puce.aruy.domain.usecase.QuitarFotoPerfilUseCase
 import ec.edu.puce.aruy.domain.usecase.RegistrarCuentaUseCase
 import ec.edu.puce.aruy.domain.usecase.SubirFotoPerfilUseCase
+import ec.edu.puce.aruy.data.repository.AdminRepositoryImpl
+import ec.edu.puce.aruy.domain.repository.AdminRepository
+import ec.edu.puce.aruy.ui.viewmodel.MonitoreoViewModel
 import ec.edu.puce.aruy.domain.usecase.SubirFotoPortafolioUseCase
 import ec.edu.puce.aruy.domain.usecase.ValidarFotoServicioUseCase
 import ec.edu.puce.aruy.ui.viewmodel.ActivarPrestadorViewModel
@@ -140,6 +144,7 @@ class AppContainer(contexto: Context) {
         ChatViewModel(solicitudId, obtenerSolicitudesCaso, obtenerMensajesCaso, enviarMensajeCaso, compartirWhatsappCaso)
     }
     val avisosSolicitudesStore = AvisosSolicitudesStore(contexto.applicationContext)
+    val alertasAdminStore = AlertasAdminStore(contexto.applicationContext)
     val notificadorSolicitudes = NotificadorSolicitudes(contexto.applicationContext)
     val programadorAvisos = ProgramadorAvisos(contexto.applicationContext)
 
@@ -147,6 +152,7 @@ class AppContainer(contexto: Context) {
     val prestadorRepository: PrestadorRepository = PrestadorRepositoryImpl(cliente.prestadorApi, cliente.servicioApi)
     val perfilRepository = PerfilRepository(cliente.usuarioApi, cliente.prestadorApi)
     val suscripcionRepository = SuscripcionRepository(cliente.suscripcionApi)
+    val adminRepository: AdminRepository = AdminRepositoryImpl(cliente.adminApi)
     val catalogoRepository: CatalogoRepository =
         CatalogoRepositoryImpl(cliente.servicioApi, cliente.perfilApi, cliente.calificacionApi, database.servicioCacheDao())
     val favoritoRepository = FavoritoRepository(database.favoritoDao())
@@ -188,6 +194,8 @@ class AppContainer(contexto: Context) {
                 borradorStore.borrar(usuarioId)
             }
         }
+    val monitoreoViewModelFactory: ViewModelProvider.Factory =
+        fabricaVmConEstado { estado -> MonitoreoViewModel(adminRepository, estado) }
     val aruyProViewModelFactory: ViewModelProvider.Factory = fabricaVm { AruyProViewModel(suscripcionRepository) }
     val ajustesViewModelFactory: ViewModelProvider.Factory = fabricaVm { AjustesViewModel(preferencias) }
 

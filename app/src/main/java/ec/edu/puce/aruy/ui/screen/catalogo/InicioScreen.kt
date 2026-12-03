@@ -88,6 +88,8 @@ fun InicioScreen(
     onOfrecer: () -> Unit = {},
     solicitudesNuevas: Int = 0,
     onSolicitudes: () -> Unit = {},
+    /** El administrador explora el catálogo solo para leer: sin favoritos ni solicitudes. */
+    soloLectura: Boolean = false,
     cuenta: AccionesCuenta? = null
 ) {
     var menuAbierto by rememberSaveable { mutableStateOf(false) }
@@ -113,7 +115,7 @@ fun InicioScreen(
                 subtitulo = "¿Qué servicio necesitas hoy?",
                 accion = {
                     Row(horizontalArrangement = Arrangement.spacedBy(Espacios.s), verticalAlignment = Alignment.CenterVertically) {
-                        if (!invitado) {
+                        if (!invitado && !soloLectura) {
                             // La campanita: lleva a Mis solicitudes y muestra cuántas cosas nuevas hay
                             BadgedBox(badge = { if (solicitudesNuevas > 0) Pastilla("$solicitudesNuevas", tipo = TipoPastilla.ERROR) }) {
                                 BotonCircular(
@@ -203,7 +205,7 @@ fun InicioScreen(
                         )
                     }
                 } else {
-                    contenido(servicios, vistosIds, favoritosIds, invitado, catalogo, actividad, onVerTodos, onServicio, columnas)
+                    contenido(servicios, vistosIds, favoritosIds, invitado, soloLectura, catalogo, actividad, onVerTodos, onServicio, columnas)
                 }
             }
         }
@@ -219,6 +221,7 @@ private fun LazyListScope.contenido(
     vistosIds: List<String>,
     favoritosIds: List<String>,
     invitado: Boolean,
+    soloLectura: Boolean,
     catalogo: CatalogoViewModel,
     actividad: ActividadLocalViewModel,
     onVerTodos: (OrdenCatalogo?) -> Unit,
@@ -241,7 +244,7 @@ private fun LazyListScope.contenido(
                         TarjetaServicio(
                             item, invitado, catalogo::portada, onClick = { onServicio(item.id) },
                             esFavorito = esFavorito,
-                            onFavorito = if (invitado) null else ({ actividad.alternarFavorito(item.id, esFavorito) })
+                            onFavorito = if (invitado || soloLectura) null else ({ actividad.alternarFavorito(item.id, esFavorito) })
                         )
                     }
                 }
@@ -262,7 +265,7 @@ private fun LazyListScope.contenido(
                     item, invitado, catalogo::portada, onClick = { onServicio(item.id) },
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     esFavorito = esFavorito,
-                    onFavorito = if (invitado) null else ({ actividad.alternarFavorito(item.id, esFavorito) })
+                    onFavorito = if (invitado || soloLectura) null else ({ actividad.alternarFavorito(item.id, esFavorito) })
                 )
             }
             repeat(columnas - par.size) { Spacer(Modifier.weight(1f)) }
