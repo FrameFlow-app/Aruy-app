@@ -10,7 +10,8 @@ if (!process.env.DATABASE_URL) {
 
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: {
+    // SSL estricto por defecto (Neon y Render). Solo DATABASE_SSL=false lo desactiva, para un PostgreSQL local.
+    ssl: process.env.DATABASE_SSL === 'false' ? false : {
         rejectUnauthorized: true
     },
     // Si la base no responde, fallar rapido (antes la peticion quedaba colgada ~20 s)
