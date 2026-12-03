@@ -30,8 +30,8 @@ android {
         applicationId = "ec.edu.puce.aruy"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.7.0"
+        versionCode = 10
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -68,6 +68,13 @@ android {
         create("produccion") {
             dimension = "entorno"
             // Por defecto, el servidor en la nube. Se puede cambiar en local.properties: aruy.prodUrl=https://... (HTTPS obligatorio)
+            val urlProduccion = propiedadesLocales.getProperty("aruy.prodUrl") ?: urlNube
+            buildConfigField("String", "BASE_URL", "\"$urlProduccion\"")
+        }
+        create("github") {
+            dimension = "entorno"
+            // APK que se distribuye en GitHub Releases; convive con la app de Play (otro applicationId y otra firma).
+            applicationIdSuffix = ".apk"
             val urlProduccion = propiedadesLocales.getProperty("aruy.prodUrl") ?: urlNube
             buildConfigField("String", "BASE_URL", "\"$urlProduccion\"")
         }
