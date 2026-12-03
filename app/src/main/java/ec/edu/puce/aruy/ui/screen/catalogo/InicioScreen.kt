@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import ec.edu.puce.aruy.ui.components.BarraSuperior
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -79,7 +78,6 @@ fun InicioScreen(
     actividad: ActividadLocalViewModel,
     nombre: String?,
     invitado: Boolean,
-    auditHash: String, // EXAMEN (Caso 1): parametro tipado recibido desde la ruta (no anulable)
     onBuscar: () -> Unit,
     onCategoria: (CategoriaServicio) -> Unit,
     onVerTodos: (OrdenCatalogo?) -> Unit,
@@ -102,11 +100,8 @@ fun InicioScreen(
     // Ventana adaptativa: se lee aquí (contexto @Composable) y se pasa a la lista como número
     val columnas = columnasDeTarjetas(LocalAnchoVentana.current)
 
-    Column(Modifier.fillMaxSize()) {
-    // EXAMEN (Caso 1): barra superior (TopAppBar) que muestra el auditHash recibido por navegacion tipada
-    BarraSuperior(titulo = "Auditoría: $auditHash", onVolver = null)
     LazyColumn(
-        modifier = Modifier.weight(1f).fillMaxWidth(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = Espacios.l, end = Espacios.l, top = Espacios.s, bottom = Espacios.xxl),
         verticalArrangement = Arrangement.spacedBy(Espacios.xl)
     ) {
@@ -212,7 +207,6 @@ fun InicioScreen(
                 }
             }
         }
-    }
     }
 
     if (menuAbierto && cuenta != null) {

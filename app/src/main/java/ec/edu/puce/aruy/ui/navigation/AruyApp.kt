@@ -83,7 +83,6 @@ import ec.edu.puce.aruy.ui.screen.perfil.PermisosScreen
 import ec.edu.puce.aruy.ui.screen.perfil.PrivacidadScreen
 import ec.edu.puce.aruy.ui.screen.auth.BienvenidaScreen
 import ec.edu.puce.aruy.ui.screen.auth.LoginScreen
-import ec.edu.puce.aruy.ui.screen.auth.AUDIT_HASH_REGISTRO
 import ec.edu.puce.aruy.ui.screen.auth.RegistroScreen
 import ec.edu.puce.aruy.ui.screen.auth.SplashScreen
 import ec.edu.puce.aruy.ui.screen.catalogo.BloqueadosScreen
@@ -336,7 +335,7 @@ fun AruyApp(
                         navController.irLimpio(
                             when (actual) {
                                 is EstadoSesion.Autenticada -> destinoInicial(rolDe(actual) ?: RolNavegacion.INVITADO)
-                                EstadoSesion.Invitado -> Destino.Inicio(auditHash = AUDIT_HASH_REGISTRO) // EXAMEN (Caso 1)
+                                EstadoSesion.Invitado -> Destino.Inicio
                                 else -> Destino.Bienvenida
                             }
                         )
@@ -348,7 +347,7 @@ fun AruyApp(
                         onIniciarSesion = { navController.navigate(Destino.Login) },
                         onExplorar = {
                             authViewModel.entrarComoInvitado()
-                            navController.irLimpio(Destino.Inicio(auditHash = AUDIT_HASH_REGISTRO)) // EXAMEN (Caso 1)
+                            navController.irLimpio(Destino.Inicio)
                         }
                     )
                 }
@@ -368,10 +367,7 @@ fun AruyApp(
                     )
                 }
 
-                // EXAMEN (Caso 1): composable<Destino.Inicio> ya exige el contrato tipado; toRoute<T>() deserializa
-                // el argumento desde el back stack sin Strings magicos (RDA-2 Tema 7y8, 2.2.3).
-                composable<Destino.Inicio> { entrada ->
-                    val argumentosInicio = entrada.toRoute<Destino.Inicio>()
+                composable<Destino.Inicio> {
                     Protegida(Rutas.INICIO, rol, irAlInicio) {
                         InicioScreen(
                             catalogo = catalogo,
@@ -379,7 +375,6 @@ fun AruyApp(
                             nombre = (estadoSesion as? EstadoSesion.Autenticada)?.sesion?.usuario?.nombre,
                             fotoUrl = (estadoSesion as? EstadoSesion.Autenticada)?.sesion?.usuario?.fotoPerfil,
                             invitado = rol == RolNavegacion.INVITADO,
-                            auditHash = argumentosInicio.auditHash, // EXAMEN (Caso 1)
                             onBuscar = { navController.navigate(Destino.Buscar(foco = true)) },
                             onCategoria = { navController.navigate(Destino.Buscar(cat = it.name)) },
                             onVerTodos = { orden ->
@@ -446,7 +441,7 @@ fun AruyApp(
                                 onOfrecer = { navController.navigate(Destino.Ofrecer) },
                                 solicitudesNuevas = resumenSolicitudes.nuevas,
                                 onSolicitudes = { navController.navigate(Destino.Solicitudes) },
-                                // EXAMEN (Parte 1): navegación tipada hacia "Acerca de"
+                                // navegación tipada hacia "Acerca de"
                                 onAcerca = { navController.navigate(Destino.Acerca) }
                             )
                         }
@@ -580,7 +575,7 @@ fun AruyApp(
                         MisReportesScreen(actividad, onVolver = { navController.popBackStack() }, onVerNormas = { navController.navigate(Destino.Normas) })
                     }
                 }
-                // EXAMEN (Parte 1): destino de la pantalla "Acerca de"
+                // destino de la pantalla "Acerca de"
                 composable<Destino.Acerca> {
                     AcercaScreen(onVolver = { navController.popBackStack() })
                 }

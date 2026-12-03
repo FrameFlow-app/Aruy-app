@@ -82,7 +82,7 @@ fun PerfilScreen(
     onOfrecer: () -> Unit = {},
     solicitudesNuevas: Int = 0,
     onSolicitudes: () -> Unit = {},
-    // EXAMEN (Parte 1): abre la pantalla "Acerca de"
+    // abre la pantalla "Acerca de"
     onAcerca: () -> Unit = {}
 ) {
     var confirmarSalida by rememberSaveable { mutableStateOf(false) }
@@ -172,7 +172,7 @@ fun PerfilScreen(
             SeparadorFilas()
             FilaAjuste(Icons.Filled.Gavel, "Normas de la comunidad", onNormas)
             SeparadorFilas()
-            // EXAMEN (Parte 1): fila que lleva a "Acerca de" (versión beta, texto institucional y contacto)
+            // fila que lleva a "Acerca de" (versión beta, texto institucional y contacto)
             FilaAjuste(Icons.Filled.Info, "Acerca de", onAcerca, texto = "Versión beta, equipo y contacto")
         }
 
