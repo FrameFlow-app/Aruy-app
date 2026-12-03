@@ -6,6 +6,7 @@ const { exigirToken, exigirRol } = require('../middleware/auth');
 const { duenoDeServicio } = require('../propiedad');
 const { normalizarAWebp, sharpDisponible, ErrorImagen } = require('../imagen');
 const { config, detectarTipo, subirWebp, urlPublica, borrarReferencias, TIPOS_ENTRADA } = require('../almacenamiento');
+const { fotoBloqueada, MENSAJE_BLOQUEO } = require('../moderacion');
 const { normalizarTitulo, esUuid, textoValido, limpiarEtiquetas, CATEGORIAS } = require('../validar');
 
 const router = express.Router();
@@ -266,6 +267,10 @@ router.post(
     let img;
     try {
       img = await normalizarAWebp(req.body);
+      // Filtro de contenido para adultos: sobre la imagen ya reducida (mas liviana), antes de subir nada
+      if (await fotoBloqueada(pool, img.buffer, req.usuario.id)) {
+        return res.status(422).json({ error: MENSAJE_BLOQUEO, campo: 'foto' });
+      }
     } catch (e) {
       if (e instanceof ErrorImagen) return res.status(e.status).json({ error: e.message });
       registrarError(e);

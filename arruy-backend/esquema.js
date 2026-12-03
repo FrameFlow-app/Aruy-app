@@ -68,6 +68,15 @@ const SENTENCIAS = [
       fecha_creacion timestamptz DEFAULT now()
     )`,
   },
+  {
+    nombre: 'tabla moderacion_eventos (fotos bloqueadas)',
+    sql: `CREATE TABLE IF NOT EXISTS moderacion_eventos (
+      id bigserial PRIMARY KEY,
+      usuario_id uuid REFERENCES usuarios(id) ON DELETE CASCADE,
+      fecha timestamptz NOT NULL DEFAULT now(),
+      motivo varchar(40)
+    )`,
+  },
 ];
 
 async function asegurarEsquema(pool, { log = console.log } = {}) {

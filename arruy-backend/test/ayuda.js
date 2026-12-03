@@ -13,6 +13,8 @@ const calificaciones = []; // { contratante_id, perfil_prestador_id }
 const solicitudes = []; // filas de la tabla solicitudes
 const mensajes = []; // filas de la tabla mensajes
 const codigos = []; // filas de la tabla codigos_recuperacion
+const fotos = []; // filas de fotos_portafolio
+const eventosModeracion = []; // filas de moderacion_eventos
 let contador = 0;
 
 function agregarUsuario(email, password, { rol = 'CONTRATANTE' } = {}) {
@@ -226,6 +228,36 @@ async function consulta(sql, parametros = []) {
     const mias = solicitudes.filter((x) => x.contratante_id === p0 || x.perfil_prestador_id === p1).map((x) => x.id);
     return { rows: [{ n: mensajes.filter((m) => mias.includes(m.solicitud_id) && m.autor_id !== p0 && !m.leido).length }] };
   }
+  // ---------------- fotos y moderacion ----------------
+  if (sql.startsWith('SELECT pp.usuario_id FROM servicios s JOIN perfiles_prestadores pp')) {
+    const sv = servicios.find((x) => x.id === p0);
+    const perfil = sv && perfilPorId(sv.prestador_id);
+    return { rows: perfil ? [{ usuario_id: perfil.usuario_id }] : [] };
+  }
+  if (sql.startsWith('SELECT COUNT(*)::int AS n FROM fotos_portafolio')) {
+    return { rows: [{ n: fotos.filter((f) => f.servicio_id === p0).length }] };
+  }
+  if (sql.startsWith('SELECT COUNT(*)::int AS n, COALESCE(MAX(orden)')) {
+    const mias = fotos.filter((f) => f.servicio_id === p0);
+    return { rows: [{ n: mias.length, maximo: mias.reduce((m, f) => Math.max(m, f.orden), -1) }] };
+  }
+  if (sql.startsWith('INSERT INTO fotos_portafolio')) {
+    fotos.push({ id: p0, servicio_id: p1, referencia_imagen: p2, descripcion: p3, orden: p4 });
+    return { rows: [] };
+  }
+  if (sql.startsWith('INSERT INTO moderacion_eventos')) {
+    eventosModeracion.push({ usuario_id: p0, motivo: p1 });
+    return { rows: [] };
+  }
+  if (sql.startsWith('SELECT foto_perfil FROM usuarios WHERE id')) {
+    const u = porId(p0);
+    return { rows: u ? [{ foto_perfil: u.foto_perfil }] : [] };
+  }
+  if (sql.startsWith('UPDATE usuarios SET foto_perfil = $1 WHERE id = $2')) {
+    const u = porId(p1);
+    if (u) u.foto_perfil = p0;
+    return { rows: u ? [sinHash(u)] : [] };
+  }
   // ---------------- recuperar contrasena ----------------
   if (sql.startsWith('SELECT id, nombre FROM usuarios WHERE lower(email)')) {
     const u = usuarios.get(p0);
@@ -271,4 +303,4 @@ async function encender() {
 const { firmarToken } = require('../middleware/auth');
 const tokenDe = (usuario) => firmarToken(usuario);
 
-module.exports = { servicios, mensajes, codigos, usuarios, encender, agregarUsuario, crearPerfilDe, crearServicioDe, tokenDe };
+module.exports = { servicios, mensajes, codigos, fotos, eventosModeracion, usuarios, encender, agregarUsuario, crearPerfilDe, crearServicioDe, tokenDe };

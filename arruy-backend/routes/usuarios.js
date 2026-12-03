@@ -5,6 +5,7 @@ const { registrarError } = require('../registro');
 const { exigirToken } = require('../middleware/auth');
 const { normalizarAWebp, sharpDisponible, ErrorImagen, PERFIL } = require('../imagen');
 const { config, detectarTipo, subirWebp, urlPublica, borrarReferencias, TIPOS_ENTRADA } = require('../almacenamiento');
+const { fotoBloqueada, MENSAJE_BLOQUEO } = require('../moderacion');
 const { esUuid, textoValido } = require('../validar');
 
 const router = express.Router();
@@ -92,6 +93,9 @@ router.post('/yo/foto', exigirToken, prepararFoto, express.raw({ type: TIPOS_ENT
   let img;
   try {
     img = await normalizarAWebp(req.body, PERFIL);
+    if (await fotoBloqueada(pool, img.buffer, req.usuario.id)) {
+      return res.status(422).json({ error: MENSAJE_BLOQUEO, campo: 'foto' });
+    }
   } catch (e) {
     if (e instanceof ErrorImagen) return res.status(e.status).json({ error: e.message });
     registrarError(e);
