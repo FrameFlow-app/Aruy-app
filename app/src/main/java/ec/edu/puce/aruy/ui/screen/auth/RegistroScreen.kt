@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Handyman
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
@@ -52,6 +53,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,6 +80,8 @@ import ec.edu.puce.aruy.ui.components.AruyChip
 import ec.edu.puce.aruy.ui.components.BarraSuperior
 import ec.edu.puce.aruy.ui.components.BotonRelleno
 import ec.edu.puce.aruy.ui.components.BotonTexto
+import ec.edu.puce.aruy.ui.components.MascaraFecha
+import ec.edu.puce.aruy.ui.components.SelectorFechaNacimiento
 import ec.edu.puce.aruy.ui.viewmodel.AuthViewModel
 
 private val ZONAS = listOf("Norte", "Centro", "Sur", "Valles")
@@ -97,7 +101,9 @@ fun RegistroScreen(
     var nombre by rememberSaveable { mutableStateOf("") }
     var correo by rememberSaveable { mutableStateOf("") }
     var celular by rememberSaveable { mutableStateOf("") }
+    // Solo los 8 dígitos (ddmmaaaa): las barras las pone MascaraFecha al mostrarlos
     var fechaNacimiento by rememberSaveable { mutableStateOf("") }
+    var calendario by rememberSaveable { mutableStateOf(false) }
     var fotoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var fotoDesdeCamara by rememberSaveable { mutableStateOf(false) }
     var hojaFoto by rememberSaveable { mutableStateOf(false) }
@@ -123,11 +129,19 @@ fun RegistroScreen(
     // Atrás en el paso 2 vuelve al paso 1, no sale del registro
     BackHandler(enabled = paso == 2) { paso = 1 }
 
+    fun actualizarFecha(entrada: String) {
+        fechaNacimiento = entrada.filter { it.isDigit() }.take(MascaraFecha.MAX_DIGITOS)
+        // La fecha se valida cuando ya están los 8 dígitos (dd/mm/aaaa)
+        errorFecha = if (fechaNacimiento.length == MascaraFecha.MAX_DIGITOS) {
+            Validaciones.fechaNacimiento(Validaciones.formatearFecha(fechaNacimiento)).error
+        } else null
+    }
+
     fun enviar() {
         errorNombre = Validaciones.nombre(nombre)
         errorCorreo = Validaciones.correo(correo)
         errorCelular = Validaciones.celular(celular)
-        val nacimiento = Validaciones.fechaNacimiento(fechaNacimiento)
+        val nacimiento = Validaciones.fechaNacimiento(Validaciones.formatearFecha(fechaNacimiento))
         errorFecha = nacimiento.error
         errorPassword = Validaciones.password(password)
         errorOficio = if (rol == RolUsuario.PRESTADOR && oficio == null) "Elige qué servicio ofreces." else null
@@ -149,6 +163,14 @@ fun RegistroScreen(
                 fotoUri?.let { FotoElegida(it, fotoDesdeCamara) }
             ) {}
         }
+    }
+
+    if (calendario) {
+        SelectorFechaNacimiento(
+            digitosActuales = fechaNacimiento,
+            onElegida = { actualizarFecha(it) },
+            onCerrar = { calendario = false }
+        )
     }
 
     if (hojaFoto) {
@@ -242,11 +264,8 @@ fun RegistroScreen(
                     onCelular = { celular = it; errorCelular = if (it.isBlank()) null else Validaciones.celular(it) },
                     errorCelular = errorCelular ?: formulario.errorCelular,
                     fechaNacimiento = fechaNacimiento,
-                    onFecha = {
-                        fechaNacimiento = Validaciones.formatearFecha(it)
-                        // La fecha se valida cuando ya está completa (dd/mm/aaaa)
-                        errorFecha = if (fechaNacimiento.length >= 10) Validaciones.fechaNacimiento(fechaNacimiento).error else null
-                    },
+                    onFecha = { actualizarFecha(it) },
+                    onAbrirCalendario = { calendario = true },
                     errorFecha = errorFecha ?: formulario.errorFechaNacimiento,
                     password = password,
                     onPassword = { password = it; errorPassword = if (it.isBlank()) null else Validaciones.password(it) },
@@ -357,6 +376,7 @@ private fun FormularioRegistro(
     errorCelular: String?,
     fechaNacimiento: String,
     onFecha: (String) -> Unit,
+    onAbrirCalendario: () -> Unit,
     errorFecha: String?,
     password: String,
     onPassword: (String) -> Unit,
@@ -394,10 +414,16 @@ private fun FormularioRegistro(
         valor = fechaNacimiento,
         onValor = onFecha,
         etiqueta = "Fecha de nacimiento",
-        placeholder = "25/03/2000",
-        ayuda = "Aruy es solo para mayores de 18 años.",
+        placeholder = "dd/mm/aaaa",
+        ayuda = "Formato dd/mm/aaaa. Aruy es solo para mayores de 18 años.",
         error = errorFecha,
-        teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
+        teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+        transformacion = remember { MascaraFecha() },
+        iconoFinal = {
+            IconButton(onClick = onAbrirCalendario) {
+                Icon(Icons.Filled.CalendarMonth, contentDescription = "Elegir la fecha en el calendario")
+            }
+        }
     )
     AruyCampo(
         valor = password,
