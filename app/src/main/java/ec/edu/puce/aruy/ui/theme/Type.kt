@@ -7,6 +7,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.googlefonts.GoogleFont
+import androidx.compose.ui.text.googlefonts.Font as FuenteGoogle
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import ec.edu.puce.aruy.R
@@ -19,16 +21,29 @@ private val pesos = listOf(
     FontWeight.ExtraBold
 )
 
-// Fuentes variables incluidas en la app (licencia OFL): funcionan sin conexión
+// Google Fonts descargadas de forma segura bajo demanda (proveedor de Google Play Services).
+// Si el teléfono no puede descargarlas (sin internet o sin Play Services) se usan las mismas
+// fuentes incluidas en la app (licencia OFL), así que el texto siempre se ve bien.
+private val proveedorFuentes = GoogleFont.Provider(
+    providerAuthority = "com.google.android.gms.fonts",
+    providerPackage = "com.google.android.gms",
+    certificates = R.array.com_google_android_gms_fonts_certs
+)
+private val googleBricolage = GoogleFont("Bricolage Grotesque")
+private val googleAtkinson = GoogleFont("Atkinson Hyperlegible")
+
 @OptIn(ExperimentalTextApi::class)
 val FuenteTitulos = FontFamily(
-    pesos.map { peso ->
-        Font(
-            resId = R.font.bricolage,
-            weight = peso,
-            variationSettings = FontVariation.Settings(
-                FontVariation.weight(peso.weight),
-                FontVariation.opticalSizing(28.sp)
+    pesos.flatMap { peso ->
+        listOf(
+            FuenteGoogle(googleFont = googleBricolage, fontProvider = proveedorFuentes, weight = peso),
+            Font(
+                resId = R.font.bricolage,
+                weight = peso,
+                variationSettings = FontVariation.Settings(
+                    FontVariation.weight(peso.weight),
+                    FontVariation.opticalSizing(28.sp)
+                )
             )
         )
     }
@@ -36,11 +51,14 @@ val FuenteTitulos = FontFamily(
 
 @OptIn(ExperimentalTextApi::class)
 val FuenteTexto = FontFamily(
-    pesos.map { peso ->
-        Font(
-            resId = R.font.atkinson,
-            weight = peso,
-            variationSettings = FontVariation.Settings(FontVariation.weight(peso.weight))
+    pesos.flatMap { peso ->
+        listOf(
+            FuenteGoogle(googleFont = googleAtkinson, fontProvider = proveedorFuentes, weight = peso),
+            Font(
+                resId = R.font.atkinson,
+                weight = peso,
+                variationSettings = FontVariation.Settings(FontVariation.weight(peso.weight))
+            )
         )
     }
 )

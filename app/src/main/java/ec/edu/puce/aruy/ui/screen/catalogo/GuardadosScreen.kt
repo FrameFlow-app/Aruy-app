@@ -39,6 +39,8 @@ import ec.edu.puce.aruy.ui.components.BotonContorno
 import ec.edu.puce.aruy.ui.components.BotonPeligro
 import ec.edu.puce.aruy.ui.components.DialogoConfirmacion
 import ec.edu.puce.aruy.ui.components.EstadoCargando
+import ec.edu.puce.aruy.ui.components.LocalAnchoVentana
+import ec.edu.puce.aruy.ui.components.columnasDeTarjetas
 import ec.edu.puce.aruy.ui.components.EstadoVacio
 import ec.edu.puce.aruy.ui.components.tituloDeError
 import ec.edu.puce.aruy.ui.components.TarjetaServicio
@@ -108,11 +110,13 @@ fun GuardadosScreen(
                             onBoton = onBuscar
                         )
                     } else {
+                        // Ventana adaptativa: más tarjetas por fila cuando la pantalla es más ancha
+                        val columnas = columnasDeTarjetas(LocalAnchoVentana.current)
                         LazyColumn(
                             contentPadding = PaddingValues(start = Espacios.l, end = Espacios.l, top = Espacios.s, bottom = Espacios.xxl),
                             verticalArrangement = Arrangement.spacedBy(Espacios.m)
                         ) {
-                            items(items.chunked(2), key = { par -> par.joinToString("-") { it.id } }) { par ->
+                            items(items.chunked(columnas), key = { par -> par.joinToString("-") { it.id } }) { par ->
                                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Espacios.m)) {
                                     par.forEach { item ->
                                         TarjetaServicio(
@@ -123,7 +127,7 @@ fun GuardadosScreen(
                                             onFavorito = { actividad.alternarFavorito(item.id, true) }
                                         )
                                     }
-                                    if (par.size == 1) Spacer(Modifier.weight(1f))
+                                    repeat(columnas - par.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                         }

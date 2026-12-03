@@ -37,16 +37,26 @@ internal fun SesionManager.usuarioIdFlow() =
 /**
  * Catálogo compartido por Inicio, Buscar, Detalle y Guardados: se descarga una vez y se
  * reutiliza. Oculta los servicios de prestadores que la persona bloqueó.
+ *
+ * La lista sale siempre de Room (fuente única de verdad); la red solo la actualiza. La hora de la
+ * última sincronización se guarda en el [SavedStateHandle] para sobrevivir a la muerte del proceso.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CatalogoViewModel(
     private val repositorio: CatalogoRepository,
     private val obtenerCatalogo: ObtenerCatalogoUseCase,
     local: ActividadLocalRepository,
-    sesion: SesionManager
+    sesion: SesionManager,
+    private val guardado: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
     private val _catalogo = MutableStateFlow<EstadoApi<List<ServicioConPrestador>>>(EstadoApi.Inactivo)
+
+    /** true cuando ya hubo una sincronización con éxito en este proceso (una lista vacía ya es un dato real). */
+    private var yaSincronizo = false
+
+    /** Evita lanzar dos descargas a la vez (varias pantallas piden el catálogo al abrirse). */
+    private var sincronizando = false
 
     private val bloqueados: StateFlow<Set<String>> = sesion.usuarioIdFlow()
         .flatMapLatest { id ->
@@ -64,8 +74,20 @@ class CatalogoViewModel(
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, EstadoApi.Inactivo)
 
+    init {
+        // Fuente única de verdad: la pantalla se alimenta de lo guardado en Room y se actualiza sola
+        viewModelScope.launch {
+            repositorio.observarCatalogo().collect { lista ->
+                if (lista.isNotEmpty() || yaSincronizo) _catalogo.value = EstadoApi.Exito(lista)
+            }
+        }
+    }
+
     fun cargarSiHaceFalta() {
-        if (_catalogo.value is EstadoApi.Inactivo) recargar()
+        val actual = _catalogo.value
+        val ultima = guardado.get<Long>(K_ULTIMA_SYNC) ?: 0L
+        val vencido = System.currentTimeMillis() - ultima > VIGENCIA_MS
+        if (actual is EstadoApi.Inactivo || (actual is EstadoApi.Exito && vencido)) recargar()
     }
 
     /** Si la carga falló por falta de internet, vuelve a intentar sola cuando regresa la conexión. */
@@ -74,15 +96,22 @@ class CatalogoViewModel(
     }
 
     fun recargar() {
-        if (_catalogo.value is EstadoApi.Cargando) return
-        _catalogo.value = EstadoApi.Cargando
+        if (_catalogo.value is EstadoApi.Cargando || sincronizando) return
+        sincronizando = true
+        // Si ya hay datos en pantalla (Room) se actualizan en silencio, sin volver a mostrar la rueda de carga
+        if (_catalogo.value !is EstadoApi.Exito) _catalogo.value = EstadoApi.Cargando
         viewModelScope.launch {
             try {
-                _catalogo.value = EstadoApi.Exito(obtenerCatalogo())
+                val lista = obtenerCatalogo()
+                yaSincronizo = true
+                guardado[K_ULTIMA_SYNC] = System.currentTimeMillis()
+                _catalogo.value = EstadoApi.Exito(lista)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _catalogo.value = EstadoApi.Error(ApiErrorHandler.obtenerMensaje(e))
+                if (_catalogo.value !is EstadoApi.Exito) _catalogo.value = EstadoApi.Error(ApiErrorHandler.obtenerMensaje(e))
+            } finally {
+                sincronizando = false
             }
         }
     }
@@ -102,6 +131,11 @@ class CatalogoViewModel(
         throw e
     } catch (e: Exception) {
         null
+    }
+
+    private companion object {
+        const val K_ULTIMA_SYNC = "catalogo_ultima_sync"
+        const val VIGENCIA_MS = 2 * 60 * 1000L
     }
 }
 

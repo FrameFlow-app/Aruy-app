@@ -118,6 +118,8 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.material3.windowsize) // Ventanas adaptativas (WindowSizeClass)
+    implementation(libs.androidx.ui.text.google.fonts) // Google Fonts descargadas bajo demanda
     implementation(libs.androidx.material.icons.extended) // Íconos de la interfaz
     implementation(libs.androidx.navigation.compose) // Navegación entre pantallas
     implementation(libs.kotlinx.serialization.json) // Rutas tipadas (@Serializable)

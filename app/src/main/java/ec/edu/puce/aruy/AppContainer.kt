@@ -148,7 +148,7 @@ class AppContainer(contexto: Context) {
     val perfilRepository = PerfilRepository(cliente.usuarioApi, cliente.prestadorApi)
     val suscripcionRepository = SuscripcionRepository(cliente.suscripcionApi)
     val catalogoRepository: CatalogoRepository =
-        CatalogoRepositoryImpl(cliente.servicioApi, cliente.perfilApi, cliente.calificacionApi)
+        CatalogoRepositoryImpl(cliente.servicioApi, cliente.perfilApi, cliente.calificacionApi, database.servicioCacheDao())
     val favoritoRepository = FavoritoRepository(database.favoritoDao())
     val actividadLocalRepository = ActividadLocalRepository(
         database.bloqueadoDao(), database.contactoDao(), database.reporteDao(), database.vistoDao()
@@ -168,7 +168,7 @@ class AppContainer(contexto: Context) {
 
     val authViewModelFactory = AuthViewModel.fabrica(authRepository, iniciarSesionCaso, registrarCuentaCaso, conversorWebp, subirFotoPerfilCaso, sesionManager)
     val catalogoViewModelFactory: ViewModelProvider.Factory =
-        fabricaVm { CatalogoViewModel(catalogoRepository, obtenerCatalogoCaso, actividadLocalRepository, sesionManager) }
+        fabricaVmConEstado { estado -> CatalogoViewModel(catalogoRepository, obtenerCatalogoCaso, actividadLocalRepository, sesionManager, estado) }
     val buscarViewModelFactory: ViewModelProvider.Factory = fabricaVmConEstado { estado -> BuscarViewModel(estado) }
     val solicitudesViewModelFactory: ViewModelProvider.Factory = fabricaVm {
         SolicitudesViewModel(obtenerSolicitudesCaso, cambiarEstadoSolicitudCaso, marcarSolicitudesVistasCaso, resumenSolicitudes, sesionManager)
