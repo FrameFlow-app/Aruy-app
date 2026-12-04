@@ -66,23 +66,13 @@ Cada foto que sube un prestador se analiza **en su celular** con el etiquetador 
 
 **Límite honesto:** el modelo base de ML Kit conoce unas 430 etiquetas generales (no existen "escoba", "tubería" ni "libro"), así que es un **filtro de confianza**, no una prueba de que cada foto sea un trabajo real. El código está en `app/src/main/java/ec/edu/puce/aruy/domain/catalogo/ValidadorFotoOficio.kt`.
 
-### Filtro de contenido para adultos (servidor)
+### Filtro de contenido para adultos (en el celular)
 
-- **nsfwjs** (MobileNetV2) en el backend revisa cada foto de servicio y de perfil **antes de guardarla**. Si parece contenido +18, responde **422** y no la guarda.
-- Umbrales ajustables: `NSFW_UMBRAL_PORN` (0.6) y `NSFW_UMBRAL_SEXY` (0.85).
-- **Límite honesto:** es un filtro automático, no una garantía. Si el modelo falla, la foto pasa y el panel de administración lo avisa.
-- **Diseño para ahorrar memoria:** el modelo no vive en el servidor principal. Corre en un **proceso hijo** (`moderacion-worker.js`) que se lanza con la primera foto y se **apaga solo** tras `NSFW_INACTIVIDAD_MS` (2 min por defecto) sin fotos, así la memoria vuelve al sistema. El hijo usa TensorFlow con backend **WASM** (los `.wasm` vienen en `node_modules`, sin descargas); si no carga, cae a CPU. Las fotos se procesan de una en una (hasta 6 en espera; si hay más, 503). Si el hijo muere o tarda más de `NSFW_TIMEOUT_MS` (30 s, incluye la carga en frío), la foto pasa y `GET /admin/resumen` lo marca (`moderacion_activa` y `moderacion_estado`: dormido, cargando, activo o inactivo); la siguiente foto reintenta.
-- **Consumo (medido en local, Windows, Node 24, foto de 800x600):**
-
-| | Antes (en el servidor, CPU) | Ahora (hijo con WASM) |
-|---|---|---|
-| Servidor en reposo | ~60 MB | ~59 MB |
-| Con el modelo cargado | ~400 MB (para siempre) | servidor ~60 MB + hijo ~355 MB (solo mientras hay fotos) |
-| Primera foto (en frío) | 5,3 s | 3,4 s |
-| Fotos siguientes | 1,0 s | ~0,055 s |
-| Tras 2 min sin fotos | ~400 MB | ~59 MB (el hijo ya no existe) |
-
-  WASM no reduce el pico de memoria (lo causa la carga del modelo, no el backend), pero acelera cada foto unas 14 veces; lo que devuelve la memoria es apagar el hijo. En Render gratis (512 MB) el pico (servidor + hijo) ronda los 420-450 MB solo durante las ráfagas de fotos.
+- Antes de subir cualquier foto (de servicio, del portafolio, de perfil o del registro), la app la revisa **en el propio celular** con un modelo **MobileNetV2 de nsfwjs** (licencia MIT, Infinite Red / GantMan *nsfw_model*). El modelo se convirtió a **TFLite float16** (5,2 MB, en `app/src/main/assets/`) y corre con **LiteRT**. La foto no se envía a nadie para revisarla.
+- Bloquea la foto si `Porn + Hentai ≥ 0.6` o `Sexy ≥ 0.85`. Estos umbrales están en `domain/moderacion/PoliticaContenidoAdulto.kt`. Una foto bloqueada no se puede subir con "Subirla igual", porque esta revisión va antes que la del oficio.
+- Cuando la app bloquea una foto, avisa al servidor con `POST /moderacion/eventos`, que solo recibe el origen de la foto, no la foto ni sus puntajes. Así el panel de administración cuenta las fotos bloqueadas en los últimos 30 días.
+- **Por qué en el celular:** el servidor ya no carga ningún modelo, así que no hay riesgo de pasar los 512 MB de Render gratis. Además, `node_modules` bajó de 377 MB a 40 MB.
+- **Límite honesto:** es un filtro automático, no una garantía. Una app modificada podría saltárselo, y las versiones anteriores a la 1.1.0 no lo tienen. Si el modelo falla en el celular, la foto pasa y el fallo queda en el log.
 
 ## Cómo ejecutarlo
 
@@ -114,8 +104,6 @@ Variables del archivo `.env` (nunca se sube a GitHub):
 | `SUPABASE_STORAGE_BUCKET` | Nombre del bucket (`aruy-portafolio`) |
 | `ADMIN_EMAILS` | Correos (separados por coma) que pasan a ADMIN al arrancar el servidor. El rol admin no se puede elegir al registrarse; la persona debe volver a iniciar sesión |
 | `LIMITE_BD_MB`, `LIMITE_STORAGE_MB` | Límites del plan gratis para los porcentajes y alertas del panel (512 y 1024 MB) |
-| `NSFW_UMBRAL_PORN`, `NSFW_UMBRAL_SEXY` | Opcionales. Umbrales del filtro de fotos para adultos (0.6 y 0.85) |
-| `NSFW_INACTIVIDAD_MS`, `NSFW_TIMEOUT_MS` | Opcionales. Ms sin fotos antes de apagar el proceso del filtro (120000) y tiempo máximo por foto (30000) |
 | `DATABASE_SSL` | Opcional, solo para una base local: `false` desactiva el SSL. Por defecto se usa SSL estricto |
 
 ### App Android
@@ -142,8 +130,8 @@ El archivo queda en `app\build\outputs\apk\celular\debug\app-celular-debug.apk`.
 
 ### Pruebas
 
-- **Servidor:** `npm test` en `arruy-backend` (101 pruebas: 100 pasan y una se omite a propósito. Cubren límites por cuenta, memoria de imágenes, sesión de 30 días, cuenta única, calificaciones, registro con mayoría de edad, solicitudes (enviar, responder, privacidad del teléfono), renovación de la sesión, mantenimiento de Supabase, apagado ordenado, oficios, panel de administración y filtro de fotos).
-- **App:** `.\gradlew.bat testCelularDebugUnitTest` (288 pruebas unitarias: validación de fotos, casos de uso con repositorios falsos, fecha de nacimiento y su máscara, caché del catálogo, foto de perfil y más). La prueba instrumentada de la migración de Room (`MigracionTest`) necesita un emulador o celular: `.\gradlew.bat connectedCelularDebugAndroidTest`. `MigracionTest` (Room 2→3, 3→4 y 2→4) pasó en el emulador.
+- **Servidor:** `npm test` en `arruy-backend` (99 pruebas: 98 pasan y una se omite a propósito. Cubren límites por cuenta, memoria de imágenes, sesión de 30 días, cuenta única, calificaciones, registro con mayoría de edad, solicitudes (enviar, responder, privacidad del teléfono), renovación de la sesión, mantenimiento de Supabase, apagado ordenado, oficios, panel de administración y avisos de fotos bloqueadas).
+- **App:** `.\gradlew.bat testCelularDebugUnitTest` (304 pruebas unitarias: validación de fotos, filtro de contenido para adultos, casos de uso con repositorios falsos, fecha de nacimiento y su máscara, caché del catálogo, foto de perfil y más). La prueba instrumentada de la migración de Room (`MigracionTest`) necesita un emulador o celular: `.\gradlew.bat connectedCelularDebugAndroidTest`. `MigracionTest` (Room 2→3, 3→4 y 2→4) y `ClasificadorNsfwInstrumentedTest` (el modelo TFLite real) pasaron en el emulador.
 
 ## API principal
 
