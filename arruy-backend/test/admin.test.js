@@ -14,11 +14,12 @@ const pedir = (url, ruta, token) =>
   });
 
 const original = { ...fuentes };
-function simular(t, { bd = 100, storage = { mb: 50, archivos: 10 }, memoria = 200, moderacion = true } = {}) {
+function simular(t, { bd = 100, storage = { mb: 50, archivos: 10 }, memoria = 200, moderacion = true, estado = 'dormido' } = {}) {
   fuentes.tamanoBd = async () => bd * MB;
   fuentes.tamanoAlmacenamiento = async () => (storage ? { bytes: storage.mb * MB, archivos: storage.archivos } : null);
   fuentes.memoriaBytes = () => memoria * MB;
   fuentes.moderacionActiva = () => moderacion;
+  fuentes.moderacionEstado = () => estado;
   t.after(() => Object.assign(fuentes, original));
 }
 
@@ -58,6 +59,7 @@ test('un ADMIN recibe el resumen con la forma acordada', async (t) => {
   assert.equal(j.recursos.servidor.limite_mb, 512);
   assert.equal(typeof j.recursos.servidor.encendido_horas, 'number');
   assert.equal(j.recursos.moderacion_activa, true);
+  assert.equal(j.recursos.moderacion_estado, 'dormido');
   assert.deepEqual(j.alertas, []);
   assert.ok(!Number.isNaN(Date.parse(j.generado)));
 });
@@ -178,4 +180,17 @@ test('si guardar el ultimo acceso falla, la peticion sigue funcionando', async (
   t.after(() => { pool.query = consulta; console.warn = avisos; });
   const r = await fetch(`${url}/usuarios/yo`, { headers: { Authorization: `Bearer ${tokenDe(u)}` } });
   assert.equal(r.status, 200);
+});
+
+test('resumen: moderacion_estado refleja el estado del filtro (dormido, cargando, activo, inactivo)', async (t) => {
+  for (const estado of ['dormido', 'cargando', 'activo', 'inactivo']) {
+    simular(t, { moderacion: estado !== 'inactivo', estado });
+    const { servidor, url } = await encender();
+    const r = await pedir(url, '/admin/resumen', admin());
+    servidor.close();
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.recursos.moderacion_estado, estado);
+    assert.equal(j.recursos.moderacion_activa, estado !== 'inactivo');
+  }
 });

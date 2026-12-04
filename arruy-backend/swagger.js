@@ -1393,7 +1393,8 @@ components.schemas.AdminResumen = {
         base_datos: { ...recursoSchema(), nullable: true },
         almacenamiento: { ...recursoSchema({ archivos: { type: 'integer' } }), nullable: true },
         servidor: { type: 'object', properties: { memoria_mb: { type: 'number' }, limite_mb: { type: 'number' }, porcentaje: { type: 'integer' }, encendido_horas: { type: 'number' } } },
-        moderacion_activa: { type: 'boolean' },
+        moderacion_activa: { type: 'boolean', description: 'false si el filtro fallo y las fotos se aceptan sin revisar' },
+        moderacion_estado: { type: 'string', enum: ['dormido', 'cargando', 'activo', 'inactivo'], description: 'dormido: el proceso del filtro esta apagado y se lanza con la proxima foto; cargando: arrancando el modelo; activo: funcionando; inactivo: fallo (fail-open)' },
       },
     },
     alertas: {

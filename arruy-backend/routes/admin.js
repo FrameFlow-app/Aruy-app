@@ -35,6 +35,7 @@ const fuentes = {
   memoriaBytes: () => process.memoryUsage().rss,
   encendidoSegundos: () => process.uptime(),
   moderacionActiva: () => moderacion.moderacionActiva(),
+  moderacionEstado: () => moderacion.estadoModeracion(),
 };
 
 function recurso(usadoBytes, limiteMb) {
@@ -147,7 +148,7 @@ router.get('/resumen', async (req, res) => {
         solicitudes_7d: usoFila.solicitudes_7d ?? 0,
         fotos_bloqueadas_30d: usoFila.fotos_bloqueadas_30d ?? 0,
       },
-      recursos: { base_datos: baseDatos, almacenamiento: almacenamientoRes, servidor, moderacion_activa: moderacionActiva },
+      recursos: { base_datos: baseDatos, almacenamiento: almacenamientoRes, servidor, moderacion_activa: moderacionActiva, moderacion_estado: fuentes.moderacionEstado() },
       alertas,
       generado: new Date().toISOString(),
     });
