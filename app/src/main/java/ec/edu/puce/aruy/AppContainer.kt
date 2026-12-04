@@ -78,6 +78,12 @@ import ec.edu.puce.aruy.ui.viewmodel.fabricaVm
 import ec.edu.puce.aruy.ui.viewmodel.fabricaVmConEstado
 import ec.edu.puce.aruy.util.ConversorWebp
 import ec.edu.puce.aruy.util.EtiquetadorFotos
+import ec.edu.puce.aruy.util.ClasificadorNsfwTflite
+import ec.edu.puce.aruy.data.repository.ModeracionRepositoryImpl
+import ec.edu.puce.aruy.domain.moderacion.ModeracionRepository
+import ec.edu.puce.aruy.domain.moderacion.RevisarFotoAdultaUseCase
+import android.graphics.Bitmap
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -108,6 +114,13 @@ class AppContainer(contexto: Context) {
     val conversorWebp = ConversorWebp(contexto.applicationContext)
     val etiquetadorFotos = EtiquetadorFotos()
     val borradorStore = BorradorStore(contexto.applicationContext)
+
+    // Filtro de fotos para adultos: corre en el teléfono (el servidor ya no revisa las fotos)
+    val clasificadorNsfw = ClasificadorNsfwTflite(contexto.applicationContext)
+    val moderacionRepository: ModeracionRepository = ModeracionRepositoryImpl(cliente.moderacionApi)
+    val revisarFotoAdultaCaso = RevisarFotoAdultaUseCase<Bitmap>(
+        clasificadorNsfw, moderacionRepository, alcance, registrar = { Log.w("Aruy", it) }
+    )
 
     // Los ViewModels y los casos de uso solo conocen las interfaces del dominio; aquí se elige la implementación
     val renovadorSesion = RenovadorSesion(cliente.authApi, sesionManager)
@@ -172,7 +185,7 @@ class AppContainer(contexto: Context) {
     val publicarServicioCaso = PublicarServicioUseCase(prestadorRepository)
     val subirFotoCaso = SubirFotoPortafolioUseCase(prestadorRepository, validarFotoCaso)
 
-    val authViewModelFactory = AuthViewModel.fabrica(authRepository, iniciarSesionCaso, registrarCuentaCaso, conversorWebp, subirFotoPerfilCaso, sesionManager)
+    val authViewModelFactory = AuthViewModel.fabrica(authRepository, iniciarSesionCaso, registrarCuentaCaso, conversorWebp, subirFotoPerfilCaso, sesionManager, revisarFotoAdultaCaso)
     val catalogoViewModelFactory: ViewModelProvider.Factory =
         fabricaVmConEstado { estado -> CatalogoViewModel(catalogoRepository, obtenerCatalogoCaso, actividadLocalRepository, sesionManager, estado) }
     val buscarViewModelFactory: ViewModelProvider.Factory = fabricaVmConEstado { estado -> BuscarViewModel(estado) }
@@ -182,10 +195,10 @@ class AppContainer(contexto: Context) {
     val activarPrestadorViewModelFactory: ViewModelProvider.Factory =
         fabricaVm { ActivarPrestadorViewModel(activarPerfilPrestadorCaso) }
     val misServiciosViewModelFactory: ViewModelProvider.Factory =
-        fabricaVm { MisServiciosViewModel(prestadorRepository, subirFotoCaso, sesionManager, conversorWebp, etiquetadorFotos) }
+        fabricaVm { MisServiciosViewModel(prestadorRepository, subirFotoCaso, sesionManager, conversorWebp, etiquetadorFotos, revisarFotoAdultaCaso) }
 
     val editarPerfilViewModelFactory: ViewModelProvider.Factory =
-        fabricaVm { EditarPerfilViewModel(perfilRepository, sesionManager, conversorWebp) }
+        fabricaVm { EditarPerfilViewModel(perfilRepository, sesionManager, conversorWebp, revisarFotoAdultaCaso) }
     val bajaCuentaViewModelFactory: ViewModelProvider.Factory =
         fabricaVm {
             BajaCuentaViewModel(perfilRepository, sesionManager) { usuarioId ->
@@ -201,7 +214,7 @@ class AppContainer(contexto: Context) {
 
     fun editorViewModelFactory(servicioId: String?): ViewModelProvider.Factory = fabricaVm {
         EditorServicioViewModel(
-            servicioId, prestadorRepository, publicarServicioCaso, validarFotoCaso, sesionManager, conversorWebp, etiquetadorFotos, borradorStore
+            servicioId, prestadorRepository, publicarServicioCaso, validarFotoCaso, sesionManager, conversorWebp, etiquetadorFotos, borradorStore, revisarFotoAdultaCaso
         )
     }
     val actividadLocalViewModelFactory: ViewModelProvider.Factory =

@@ -1,5 +1,9 @@
 package ec.edu.puce.aruy.ui.viewmodel
 
+import ec.edu.puce.aruy.domain.moderacion.OrigenFoto
+import ec.edu.puce.aruy.domain.moderacion.RevisarFotoAdultaUseCase
+import ec.edu.puce.aruy.domain.moderacion.ResultadoRevisionAdulta
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -98,7 +102,8 @@ class EditorServicioViewModel(
     private val sesion: SesionManager,
     private val conversor: ConversorWebp,
     private val etiquetador: EtiquetadorFotos,
-    private val borradores: BorradorStore
+    private val borradores: BorradorStore,
+    private val revisarFotoAdulta: RevisarFotoAdultaUseCase<Bitmap>
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(EditorUi(cargando = servicioId != null, servicioId = servicioId))
@@ -206,6 +211,12 @@ class EditorServicioViewModel(
         viewModelScope.launch {
             try {
                 val imagen = conversor.convertir(uri)
+                // Primero el filtro para adultos: ni "Subirla igual" lo salta, porque la foto dudosa ya lo pasó
+                if (revisarFotoAdulta(imagen.paraEtiquetar, OrigenFoto.SERVICIO) == ResultadoRevisionAdulta.Bloqueada) {
+                    _ui.update { it.copy(analizandoFoto = false) }
+                    _mensajes.tryEmit(Aviso.error(RevisarFotoAdultaUseCase.MENSAJE_BLOQUEADA))
+                    return@launch
+                }
                 val etiquetas = etiquetador.etiquetar(imagen.paraEtiquetar)
                 when (val revision = validarFoto(etiquetas, _ui.value.categoria, _ui.value.titulo, _ui.value.descripcion)) {
                     is ResultadoFoto.Rechazada -> {

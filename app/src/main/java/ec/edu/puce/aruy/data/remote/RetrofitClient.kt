@@ -5,6 +5,7 @@ import ec.edu.puce.aruy.data.remote.api.AdminApi
 import ec.edu.puce.aruy.data.remote.api.AuthApi
 import ec.edu.puce.aruy.data.remote.api.AvisosApi
 import ec.edu.puce.aruy.data.remote.api.CalificacionApi
+import ec.edu.puce.aruy.data.remote.api.ModeracionApi
 import ec.edu.puce.aruy.data.remote.api.PerfilApi
 import ec.edu.puce.aruy.data.remote.api.PrestadorApi
 import ec.edu.puce.aruy.data.remote.api.ServicioApi
@@ -68,6 +69,8 @@ class RetrofitClient(
     val suscripcionApi: SuscripcionApi = retrofit.create(SuscripcionApi::class.java)
 
     val adminApi: AdminApi = retrofit.create(AdminApi::class.java)
+
+    val moderacionApi: ModeracionApi = retrofit.create(ModeracionApi::class.java)
 
     val solicitudApi: SolicitudApi = retrofit.create(SolicitudApi::class.java)
 

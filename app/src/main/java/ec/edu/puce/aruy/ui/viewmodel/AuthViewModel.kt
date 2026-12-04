@@ -1,5 +1,9 @@
 package ec.edu.puce.aruy.ui.viewmodel
 
+import ec.edu.puce.aruy.domain.moderacion.OrigenFoto
+import ec.edu.puce.aruy.domain.moderacion.RevisarFotoAdultaUseCase
+import ec.edu.puce.aruy.domain.moderacion.ResultadoRevisionAdulta
+import android.graphics.Bitmap
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -49,7 +53,8 @@ class AuthViewModel(
     private val registrarCuentaCaso: RegistrarCuentaUseCase,
     private val conversor: ConversorWebp,
     private val subirFotoPerfil: SubirFotoPerfilUseCase,
-    private val sesionManager: SesionManager
+    private val sesionManager: SesionManager,
+    private val revisarFotoAdulta: RevisarFotoAdultaUseCase<Bitmap>
 ) : ViewModel() {
 
     private val _mensajes = MutableSharedFlow<Aviso>(extraBufferCapacity = 4)
@@ -82,6 +87,12 @@ class AuthViewModel(
     private suspend fun subirFotoDeRegistro(foto: FotoElegida) {
         try {
             val imagen = conversor.convertir(foto.uri)
+            if (revisarFotoAdulta(imagen.paraEtiquetar, OrigenFoto.REGISTRO) == ResultadoRevisionAdulta.Bloqueada) {
+                _mensajes.tryEmit(
+                    Aviso.error("Tu cuenta se creó, pero la foto no se publicó. ${RevisarFotoAdultaUseCase.MENSAJE_BLOQUEADA} Puedes agregar otra desde Editar perfil.")
+                )
+                return
+            }
             val usuario = subirFotoPerfil(imagen.webp)
             sesionManager.actualizarUsuario(usuario)
             _mensajes.tryEmit(Aviso.exito("¡Cuenta creada! Tu foto de perfil ya está lista."))
@@ -180,12 +191,13 @@ class AuthViewModel(
             registrarCuenta: RegistrarCuentaUseCase,
             conversor: ConversorWebp,
             subirFotoPerfil: SubirFotoPerfilUseCase,
-            sesionManager: SesionManager
+            sesionManager: SesionManager,
+            revisarFotoAdulta: RevisarFotoAdultaUseCase<Bitmap>
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    AuthViewModel(repositorio, iniciarSesion, registrarCuenta, conversor, subirFotoPerfil, sesionManager) as T
+                    AuthViewModel(repositorio, iniciarSesion, registrarCuenta, conversor, subirFotoPerfil, sesionManager, revisarFotoAdulta) as T
             }
     }
 }

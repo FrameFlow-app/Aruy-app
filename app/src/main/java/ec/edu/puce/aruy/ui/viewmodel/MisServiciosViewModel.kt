@@ -1,5 +1,9 @@
 package ec.edu.puce.aruy.ui.viewmodel
 
+import ec.edu.puce.aruy.domain.moderacion.OrigenFoto
+import ec.edu.puce.aruy.domain.moderacion.RevisarFotoAdultaUseCase
+import ec.edu.puce.aruy.domain.moderacion.ResultadoRevisionAdulta
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -66,7 +70,8 @@ class MisServiciosViewModel(
     private val subirFotoCaso: SubirFotoPortafolioUseCase,
     private val sesion: SesionManager,
     private val conversor: ConversorWebp,
-    private val etiquetador: EtiquetadorFotos
+    private val etiquetador: EtiquetadorFotos,
+    private val revisarFotoAdulta: RevisarFotoAdultaUseCase<Bitmap>
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(MisServiciosUi())
@@ -196,6 +201,12 @@ class MisServiciosViewModel(
         viewModelScope.launch {
             try {
                 val imagen = conversor.convertir(uri)
+                // Primero el filtro para adultos: "Subirla igual" no lo salta, porque la foto dudosa ya lo pasó
+                if (revisarFotoAdulta(imagen.paraEtiquetar, OrigenFoto.PORTAFOLIO) == ResultadoRevisionAdulta.Bloqueada) {
+                    _ui.update { it.copy(subiendoFoto = false) }
+                    _mensajes.tryEmit(Aviso.error(RevisarFotoAdultaUseCase.MENSAJE_BLOQUEADA))
+                    return@launch
+                }
                 val etiquetas = etiquetador.etiquetar(imagen.paraEtiquetar)
                 enviar(servicioId, imagen, etiquetas, forzar = false)
             } catch (e: CancellationException) {

@@ -103,6 +103,10 @@ android {
         compose = true
         buildConfig = true
     }
+    // El modelo del filtro de fotos se lee mapeado desde assets: no debe comprimirse
+    androidResources {
+        noCompress += "tflite"
+    }
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
@@ -137,6 +141,7 @@ dependencies {
     implementation(libs.coil.compose) // Carga de imágenes desde Supabase Storage
     implementation(libs.androidx.work.runtime.ktx) // Avisos de solicitudes nuevas, aunque la app esté cerrada
     implementation(libs.mlkit.image.labeling) // Etiquetas de IA en el teléfono
+    implementation(libs.litert) // LiteRT (TFLite): filtro de fotos para adultos en el teléfono
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.room.runtime) // Room: persistencia local
