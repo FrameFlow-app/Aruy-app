@@ -75,6 +75,8 @@ android {
             dimension = "entorno"
             // APK que se distribuye en GitHub Releases; convive con la app de Play (otro applicationId y otra firma).
             applicationIdSuffix = ".apk"
+            // APK universal: solo celulares de 32 y 64 bits (sin x86), para que pese ~13 MB menos
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             val urlProduccion = propiedadesLocales.getProperty("aruy.prodUrl") ?: urlNube
             buildConfigField("String", "BASE_URL", "\"$urlProduccion\"")
         }
