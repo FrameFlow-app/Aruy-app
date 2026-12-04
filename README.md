@@ -71,7 +71,18 @@ Cada foto que sube un prestador se analiza **en su celular** con el etiquetador 
 - **nsfwjs** (MobileNetV2) en el backend revisa cada foto de servicio y de perfil **antes de guardarla**. Si parece contenido +18, responde **422** y no la guarda.
 - Umbrales ajustables: `NSFW_UMBRAL_PORN` (0.6) y `NSFW_UMBRAL_SEXY` (0.85).
 - **Límite honesto:** es un filtro automático, no una garantía. Si el modelo falla, la foto pasa y el panel de administración lo avisa.
-- **Consumo:** medido en local, ~400 MB de RSS al cargar el modelo; en Render gratis (512 MB) queda poco margen.
+- **Diseño para ahorrar memoria:** el modelo no vive en el servidor principal. Corre en un **proceso hijo** (`moderacion-worker.js`) que se lanza con la primera foto y se **apaga solo** tras `NSFW_INACTIVIDAD_MS` (2 min por defecto) sin fotos, así la memoria vuelve al sistema. El hijo usa TensorFlow con backend **WASM** (los `.wasm` vienen en `node_modules`, sin descargas); si no carga, cae a CPU. Las fotos se procesan de una en una (hasta 6 en espera; si hay más, 503). Si el hijo muere o tarda más de `NSFW_TIMEOUT_MS` (30 s, incluye la carga en frío), la foto pasa y `GET /admin/resumen` lo marca (`moderacion_activa` y `moderacion_estado`: dormido, cargando, activo o inactivo); la siguiente foto reintenta.
+- **Consumo (medido en local, Windows, Node 24, foto de 800x600):**
+
+| | Antes (en el servidor, CPU) | Ahora (hijo con WASM) |
+|---|---|---|
+| Servidor en reposo | ~60 MB | ~59 MB |
+| Con el modelo cargado | ~400 MB (para siempre) | servidor ~60 MB + hijo ~355 MB (solo mientras hay fotos) |
+| Primera foto (en frío) | 5,3 s | 3,4 s |
+| Fotos siguientes | 1,0 s | ~0,055 s |
+| Tras 2 min sin fotos | ~400 MB | ~59 MB (el hijo ya no existe) |
+
+  WASM no reduce el pico de memoria (lo causa la carga del modelo, no el backend), pero acelera cada foto unas 14 veces; lo que devuelve la memoria es apagar el hijo. En Render gratis (512 MB) el pico (servidor + hijo) ronda los 420-450 MB solo durante las ráfagas de fotos.
 
 ## Cómo ejecutarlo
 
@@ -104,6 +115,7 @@ Variables del archivo `.env` (nunca se sube a GitHub):
 | `ADMIN_EMAILS` | Correos (separados por coma) que pasan a ADMIN al arrancar el servidor. El rol admin no se puede elegir al registrarse; la persona debe volver a iniciar sesión |
 | `LIMITE_BD_MB`, `LIMITE_STORAGE_MB` | Límites del plan gratis para los porcentajes y alertas del panel (512 y 1024 MB) |
 | `NSFW_UMBRAL_PORN`, `NSFW_UMBRAL_SEXY` | Opcionales. Umbrales del filtro de fotos para adultos (0.6 y 0.85) |
+| `NSFW_INACTIVIDAD_MS`, `NSFW_TIMEOUT_MS` | Opcionales. Ms sin fotos antes de apagar el proceso del filtro (120000) y tiempo máximo por foto (30000) |
 | `DATABASE_SSL` | Opcional, solo para una base local: `false` desactiva el SSL. Por defecto se usa SSL estricto |
 
 ### App Android
