@@ -5,7 +5,6 @@ const { registrarError } = require('./registro');
 const { mantenerActivo } = require('./almacenamiento');
 const { asegurarEsquema } = require('./esquema');
 const { promoverAdmins } = require('./administradores');
-const { apagarModeracion } = require('./moderacion');
 
 // Un error que nadie atrapo no debe pasar en silencio.
 process.on('unhandledRejection', (motivo) => {
@@ -41,7 +40,6 @@ setInterval(avisarSupabase, 12 * 60 * 60 * 1000).unref();
 // Al desplegar, Render manda SIGTERM: se terminan las peticiones en curso y se cierra la base.
 function apagar(senal) {
   console.log(`${senal}: cerrando el servidor...`);
-  apagarModeracion(); // mata el proceso hijo del filtro de fotos
   servidor.close(() => {
     pool.end().catch(() => {}).finally(() => process.exit(0));
   });

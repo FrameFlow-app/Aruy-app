@@ -147,6 +147,7 @@ app.use('/servicios', require('./routes/servicios'));
 app.use('/usuarios', require('./routes/usuarios'));
 app.use('/perfiles', require('./routes/perfiles'));
 app.use('/fotos', require('./routes/fotos'));
+app.use('/moderacion', require('./routes/moderacion'));
 app.use('/calificaciones', require('./routes/calificaciones'));
 app.use('/suscripciones', require('./routes/suscripciones'));
 app.use('/solicitudes', require('./routes/mensajes'));

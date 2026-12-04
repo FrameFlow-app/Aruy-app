@@ -4,7 +4,6 @@ const express = require('express');
 const pool = require('../db');
 const { registrarError } = require('../registro');
 const almacenamiento = require('../almacenamiento');
-const moderacion = require('../moderacion');
 
 const router = express.Router();
 router.use((req, res, next) => {
@@ -34,8 +33,6 @@ const fuentes = {
   tamanoAlmacenamiento: () => almacenamiento.tamanoAlmacenamiento(), // { bytes, archivos } o null
   memoriaBytes: () => process.memoryUsage().rss,
   encendidoSegundos: () => process.uptime(),
-  moderacionActiva: () => moderacion.moderacionActiva(),
-  moderacionEstado: () => moderacion.estadoModeracion(),
 };
 
 function recurso(usadoBytes, limiteMb) {
@@ -105,7 +102,6 @@ router.get('/resumen', async (req, res) => {
       ...(({ usado_mb, limite_mb, porcentaje }) => ({ memoria_mb: usado_mb, limite_mb, porcentaje }))(recurso(memoria, LIMITE_MEMORIA_MB)),
       encendido_horas: redondear(fuentes.encendidoSegundos() / 3600),
     };
-    const moderacionActiva = Boolean(fuentes.moderacionActiva());
 
     const alertas = [];
     const avisar = (porcentaje, recursoNombre, mensaje) => {
@@ -122,13 +118,6 @@ router.get('/resumen', async (req, res) => {
     }
     avisar(servidor.porcentaje, 'servidor', () =>
       `La memoria del servidor está al ${servidor.porcentaje} % (${Math.round(servidor.memoria_mb)} de ${LIMITE_MEMORIA_MB} MB). Si llega al límite el servidor se reiniciará: reinícialo desde Render o pasa a un plan con más memoria.`);
-    if (!moderacionActiva) {
-      alertas.push({
-        nivel: 'aviso',
-        recurso: 'moderacion',
-        mensaje: 'El filtro de fotos para adultos no está funcionando: las fotos se están aceptando sin revisar. Revisa los registros del servidor en Render.',
-      });
-    }
 
     const usoFila = uso.rows[0] || {};
     res.json({
@@ -148,7 +137,7 @@ router.get('/resumen', async (req, res) => {
         solicitudes_7d: usoFila.solicitudes_7d ?? 0,
         fotos_bloqueadas_30d: usoFila.fotos_bloqueadas_30d ?? 0,
       },
-      recursos: { base_datos: baseDatos, almacenamiento: almacenamientoRes, servidor, moderacion_activa: moderacionActiva, moderacion_estado: fuentes.moderacionEstado() },
+      recursos: { base_datos: baseDatos, almacenamiento: almacenamientoRes, servidor },
       alertas,
       generado: new Date().toISOString(),
     });

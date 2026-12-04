@@ -113,6 +113,10 @@ const SENTENCIAS = [
       motivo varchar(40)
     )`,
   },
+  {
+    nombre: 'moderacion_eventos.origen (donde la app bloqueo la foto)',
+    sql: 'ALTER TABLE moderacion_eventos ADD COLUMN IF NOT EXISTS origen varchar(20)',
+  },
 ];
 
 async function asegurarEsquema(pool, { log = console.log } = {}) {

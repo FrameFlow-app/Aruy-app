@@ -36,6 +36,7 @@ const tags = [
   { name: 'Perfiles', description: 'Perfil del prestador (oficio y zona)' },
   { name: 'Servicios', description: 'Catálogo de servicios y su publicación' },
   { name: 'Fotos', description: 'Etiquetas de las fotos del portafolio (IA)' },
+  { name: 'Moderación', description: 'Avisos de la app cuando bloquea una foto en el celular' },
   { name: 'Avisos', description: 'Mantenimiento y versiones de la app (público)' },
   { name: 'Solicitudes', description: 'Pedirle un servicio a un prestador, dentro de la app' },
   { name: 'Administración', description: 'Panel de monitoreo (solo rol ADMIN)' },
@@ -54,6 +55,32 @@ const paths = {
           description: 'El servidor está funcionando',
           content: json({ type: 'object', properties: { estado: { type: 'string', example: 'ok' } } }),
         },
+      },
+    },
+  },
+
+  '/moderacion/eventos': {
+    post: {
+      tags: ['Moderación'],
+      summary: 'Avisar que la app bloqueó una foto',
+      description:
+        'La app avisa cuando bloquea una foto para adultos **en el celular** (filtro local); **no se envía la foto**. ' +
+        'Solo se guarda el evento (usuario y origen) para el contador `fotos_bloqueadas_30d` del panel. ' +
+        'Límite: 30 eventos por usuario por hora; si se pasa se responde 204 igual pero no se guarda.',
+      security: conToken,
+      requestBody: {
+        required: true,
+        content: json({
+          type: 'object',
+          required: ['origen'],
+          properties: { origen: { type: 'string', enum: ['servicio', 'portafolio', 'perfil', 'registro'] } },
+          example: { origen: 'perfil' },
+        }),
+      },
+      responses: {
+        204: { description: 'Aviso recibido (sin cuerpo)' },
+        400: errorRespuesta('`origen` inválido (`campo: "origen"`)'),
+        401: errorRespuesta('Falta el token o es inválido'),
       },
     },
   },
@@ -1225,7 +1252,7 @@ paths['/servicios/{id}/fotos'].post = {
     409: errorRespuesta('El servicio ya tiene 3 fotos'),
     413: errorRespuesta('La imagen pesa más de 5 MB'),
     415: errorRespuesta('Falta la imagen o su Content-Type no es image/jpeg, image/png o image/webp'),
-    422: errorRespuesta('La foto parece contenido para adultos (`campo: "foto"`), o no se pudo reducir la imagen a 500 KB'),
+    422: errorRespuesta('No se pudo reducir la imagen a 500 KB'),
     429: errorRespuesta('Demasiadas imágenes en poco tiempo'),
     502: errorRespuesta('No se pudo guardar la imagen en el almacenamiento'),
     503: errorRespuesta('El almacenamiento o el procesamiento de imágenes no están configurados en el servidor'),
@@ -1287,7 +1314,7 @@ paths['/usuarios/yo/foto'] = {
       401: e401,
       413: errorRespuesta('La imagen pesa más de 5 MB'),
       415: errorRespuesta('Falta la imagen o su Content-Type no es image/jpeg, image/png o image/webp'),
-      422: errorRespuesta('La foto parece contenido para adultos (`campo: "foto"`), o no se pudo reducir la imagen a 200 KB'),
+      422: errorRespuesta('No se pudo reducir la imagen a 200 KB'),
       429: errorRespuesta('Demasiadas imágenes en poco tiempo'),
       502: errorRespuesta('No se pudo guardar la imagen en el almacenamiento'),
       503: errorRespuesta('El almacenamiento o el procesamiento de imágenes no están configurados en el servidor'),
@@ -1393,8 +1420,6 @@ components.schemas.AdminResumen = {
         base_datos: { ...recursoSchema(), nullable: true },
         almacenamiento: { ...recursoSchema({ archivos: { type: 'integer' } }), nullable: true },
         servidor: { type: 'object', properties: { memoria_mb: { type: 'number' }, limite_mb: { type: 'number' }, porcentaje: { type: 'integer' }, encendido_horas: { type: 'number' } } },
-        moderacion_activa: { type: 'boolean', description: 'false si el filtro fallo y las fotos se aceptan sin revisar' },
-        moderacion_estado: { type: 'string', enum: ['dormido', 'cargando', 'activo', 'inactivo'], description: 'dormido: el proceso del filtro esta apagado y se lanza con la proxima foto; cargando: arrancando el modelo; activo: funcionando; inactivo: fallo (fail-open)' },
       },
     },
     alertas: {
@@ -1403,7 +1428,7 @@ components.schemas.AdminResumen = {
         type: 'object',
         properties: {
           nivel: { type: 'string', enum: ['aviso', 'critico'] },
-          recurso: { type: 'string', enum: ['base_datos', 'almacenamiento', 'servidor', 'moderacion'] },
+          recurso: { type: 'string', enum: ['base_datos', 'almacenamiento', 'servidor'] },
           mensaje: { type: 'string' },
         },
       },

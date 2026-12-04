@@ -266,7 +266,7 @@ async function consulta(sql, parametros = []) {
     return { rows: [] };
   }
   if (sql.startsWith('INSERT INTO moderacion_eventos')) {
-    eventosModeracion.push({ usuario_id: p0, motivo: p1 });
+    eventosModeracion.push({ usuario_id: p0, motivo: p1, origen: p2 });
     return { rows: [] };
   }
   if (sql.startsWith('SELECT foto_perfil FROM usuarios WHERE id')) {
