@@ -115,8 +115,19 @@ fun EditorServicioScreen(
                         .padding(horizontal = Espacios.l, vertical = Espacios.s),
                     verticalArrangement = Arrangement.spacedBy(Espacios.xl)
                 ) {
+                    AruyCampo(
+                        valor = ui.titulo,
+                        onValor = viewModel::cambiarTitulo,
+                        etiqueta = "Título del servicio",
+                        placeholder = "Ejemplo: Instalación de breakers y luminarias",
+                        error = ui.errorTitulo,
+                        maxCaracteres = ValidacionesServicio.TITULO_MAX,
+                        teclado = KeyboardOptions(imeAction = ImeAction.Next)
+                    )
+
                     SeccionFotos(
                         ui = ui,
+                        tituloListo = ui.titulo.isNotBlank(),
                         onAgregar = { hojaFoto = true },
                         onQuitarPendiente = viewModel::quitarPendiente,
                         onQuitarGuardada = { fotoPorQuitar = it }
@@ -128,16 +139,6 @@ fun EditorServicioScreen(
                             BotonRelleno("Usar «${sugerida.etiqueta}»", viewModel::usarCategoriaSugerida, modifier = Modifier.padding(top = Espacios.m))
                         }
                     }
-
-                    AruyCampo(
-                        valor = ui.titulo,
-                        onValor = viewModel::cambiarTitulo,
-                        etiqueta = "Título del servicio",
-                        placeholder = "Ejemplo: Instalación de breakers y luminarias",
-                        error = ui.errorTitulo,
-                        maxCaracteres = ValidacionesServicio.TITULO_MAX,
-                        teclado = KeyboardOptions(imeAction = ImeAction.Next)
-                    )
 
                     Column(verticalArrangement = Arrangement.spacedBy(Espacios.m)) {
                         Text("Categoría", style = MaterialTheme.typography.titleMedium)
@@ -233,6 +234,7 @@ private val TamanoFoto = 120.dp
 @Composable
 private fun SeccionFotos(
     ui: ec.edu.puce.aruy.ui.viewmodel.EditorUi,
+    tituloListo: Boolean,
     onAgregar: () -> Unit,
     onQuitarPendiente: (Long) -> Unit,
     onQuitarGuardada: (FotoPortafolio) -> Unit
@@ -269,7 +271,7 @@ private fun SeccionFotos(
                 val radio = with(LocalDensity.current) { 20.dp.toPx() }
                 Surface(
                     onClick = onAgregar,
-                    enabled = ui.puedeAgregarFoto,
+                    enabled = ui.puedeAgregarFoto && tituloListo,
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
@@ -296,6 +298,13 @@ private fun SeccionFotos(
                     }
                 }
             }
+        }
+        if (!tituloListo) {
+            Text(
+                "Escribe primero el título del servicio: así revisamos que tus fotos correspondan.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         ui.errorFotos?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error) }
         Text(

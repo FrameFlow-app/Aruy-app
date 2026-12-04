@@ -19,21 +19,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Handyman
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -41,12 +45,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,6 +80,8 @@ import ec.edu.puce.aruy.ui.components.AruyChip
 import ec.edu.puce.aruy.ui.components.BarraSuperior
 import ec.edu.puce.aruy.ui.components.BotonRelleno
 import ec.edu.puce.aruy.ui.components.BotonTexto
+import ec.edu.puce.aruy.ui.components.MascaraFecha
+import ec.edu.puce.aruy.ui.components.SelectorFechaNacimiento
 import ec.edu.puce.aruy.ui.viewmodel.AuthViewModel
 
 private val ZONAS = listOf("Norte", "Centro", "Sur", "Valles")
@@ -92,7 +101,9 @@ fun RegistroScreen(
     var nombre by rememberSaveable { mutableStateOf("") }
     var correo by rememberSaveable { mutableStateOf("") }
     var celular by rememberSaveable { mutableStateOf("") }
+    // Solo los 8 dígitos (ddmmaaaa): las barras las pone MascaraFecha al mostrarlos
     var fechaNacimiento by rememberSaveable { mutableStateOf("") }
+    var calendario by rememberSaveable { mutableStateOf(false) }
     var fotoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var fotoDesdeCamara by rememberSaveable { mutableStateOf(false) }
     var hojaFoto by rememberSaveable { mutableStateOf(false) }
@@ -102,6 +113,8 @@ fun RegistroScreen(
     var oficio by rememberSaveable { mutableStateOf<CategoriaServicio?>(null) }
     var zona by rememberSaveable { mutableStateOf(ZONAS.first()) }
     var acepta by rememberSaveable { mutableStateOf(false) }
+    // controla el cuadro que muestra la Política de Privacidad
+    var verPolitica by rememberSaveable { mutableStateOf(false) }
 
     var errorNombre by rememberSaveable { mutableStateOf<String?>(null) }
     var errorCorreo by rememberSaveable { mutableStateOf<String?>(null) }
@@ -116,15 +129,23 @@ fun RegistroScreen(
     // Atrás en el paso 2 vuelve al paso 1, no sale del registro
     BackHandler(enabled = paso == 2) { paso = 1 }
 
+    fun actualizarFecha(entrada: String) {
+        fechaNacimiento = entrada.filter { it.isDigit() }.take(MascaraFecha.MAX_DIGITOS)
+        // La fecha se valida cuando ya están los 8 dígitos (dd/mm/aaaa)
+        errorFecha = if (fechaNacimiento.length == MascaraFecha.MAX_DIGITOS) {
+            Validaciones.fechaNacimiento(Validaciones.formatearFecha(fechaNacimiento)).error
+        } else null
+    }
+
     fun enviar() {
         errorNombre = Validaciones.nombre(nombre)
         errorCorreo = Validaciones.correo(correo)
         errorCelular = Validaciones.celular(celular)
-        val nacimiento = Validaciones.fechaNacimiento(fechaNacimiento)
+        val nacimiento = Validaciones.fechaNacimiento(Validaciones.formatearFecha(fechaNacimiento))
         errorFecha = nacimiento.error
         errorPassword = Validaciones.password(password)
         errorOficio = if (rol == RolUsuario.PRESTADOR && oficio == null) "Elige qué servicio ofreces." else null
-        errorAcepta = if (!acepta) "Para crear tu cuenta acepta las normas." else null
+        errorAcepta = if (!acepta) "Para crear tu cuenta acepta la Política de Privacidad." else null
         val hayError = listOf(errorNombre, errorCorreo, errorCelular, errorFecha, errorPassword, errorOficio, errorAcepta)
             .any { it != null }
         if (!hayError) {
@@ -144,6 +165,14 @@ fun RegistroScreen(
         }
     }
 
+    if (calendario) {
+        SelectorFechaNacimiento(
+            digitosActuales = fechaNacimiento,
+            onElegida = { actualizarFecha(it) },
+            onCerrar = { calendario = false }
+        )
+    }
+
     if (hojaFoto) {
         HojaAgregarFoto(
             acciones = accionesFoto,
@@ -153,14 +182,23 @@ fun RegistroScreen(
         )
     }
 
-    Column(Modifier.fillMaxSize()) {
-        BarraSuperior(
-            titulo = if (paso == 1) "Crear cuenta" else if (rol == RolUsuario.CONTRATANTE) "Crea tu cuenta" else "Crea tu perfil",
-            onVolver = { if (paso == 2) paso = 1 else onVolver() }
-        )
+    // Scaffold con barra superior: título del paso y botón de volver
+    Scaffold(
+        topBar = {
+            BarraSuperior(
+                titulo = if (paso == 1) "Crear cuenta" else if (rol == RolUsuario.CONTRATANTE) "Crea tu cuenta" else "Crea tu perfil",
+                onVolver = { if (paso == 2) paso = 1 else onVolver() }
+            )
+        },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { relleno ->
+    Column(Modifier.fillMaxSize().padding(relleno), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             modifier = Modifier
                 .weight(1f)
+                // Ventana adaptativa: en tabletas el formulario no se estira a todo el ancho
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 8.dp),
@@ -214,59 +252,27 @@ fun RegistroScreen(
                         if (fotoUri != null) BotonTexto("Quitar foto", { fotoUri = null })
                     }
                 }
-                AruyCampo(
-                    valor = nombre,
-                    onValor = { nombre = it; errorNombre = null },
-                    etiqueta = "Nombre completo",
-                    placeholder = "Ejemplo: Lucía Cevallos",
-                    error = errorNombre,
-                    maxCaracteres = Validaciones.NOMBRE_MAX,
-                    teclado = KeyboardOptions(imeAction = ImeAction.Next)
+                // El estado vive aquí (stateful); el formulario solo recibe valores y devuelve eventos (stateless)
+                FormularioRegistro(
+                    nombre = nombre,
+                    onNombre = { nombre = it; errorNombre = if (it.isBlank()) null else Validaciones.nombre(it) },
+                    errorNombre = errorNombre,
+                    correo = correo,
+                    onCorreo = { correo = it; errorCorreo = if (it.isBlank()) null else Validaciones.correo(it) },
+                    errorCorreo = errorCorreo ?: formulario.errorCorreo,
+                    celular = celular,
+                    onCelular = { celular = it; errorCelular = if (it.isBlank()) null else Validaciones.celular(it) },
+                    errorCelular = errorCelular ?: formulario.errorCelular,
+                    fechaNacimiento = fechaNacimiento,
+                    onFecha = { actualizarFecha(it) },
+                    onAbrirCalendario = { calendario = true },
+                    errorFecha = errorFecha ?: formulario.errorFechaNacimiento,
+                    password = password,
+                    onPassword = { password = it; errorPassword = if (it.isBlank()) null else Validaciones.password(it) },
+                    errorPassword = errorPassword,
+                    verPassword = verPassword,
+                    onVerPassword = { verPassword = !verPassword }
                 )
-                AruyCampo(
-                    valor = correo,
-                    onValor = { correo = it; errorCorreo = null },
-                    etiqueta = "Correo",
-                    placeholder = "nombre@correo.com",
-                    error = errorCorreo ?: formulario.errorCorreo,
-                    teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next)
-                )
-                AruyCampo(
-                    valor = celular,
-                    onValor = { celular = it; errorCelular = null },
-                    etiqueta = "Celular",
-                    placeholder = "0998765432",
-                    ayuda = "Las personas te contactan por este número en WhatsApp.",
-                    error = errorCelular ?: formulario.errorCelular,
-                    teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next)
-                )
-                AruyCampo(
-                    valor = fechaNacimiento,
-                    onValor = { fechaNacimiento = Validaciones.formatearFecha(it); errorFecha = null },
-                    etiqueta = "Fecha de nacimiento",
-                    placeholder = "25/03/2000",
-                    ayuda = "Aruy es solo para mayores de 18 años.",
-                    error = errorFecha ?: formulario.errorFechaNacimiento,
-                    teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
-                )
-                AruyCampo(
-                    valor = password,
-                    onValor = { password = it; errorPassword = null },
-                    etiqueta = "Contraseña",
-                    placeholder = "Mínimo 8 caracteres",
-                    error = errorPassword,
-                    teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    transformacion = if (verPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    iconoFinal = {
-                        IconButton(onClick = { verPassword = !verPassword }) {
-                            Icon(
-                                if (verPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                contentDescription = if (verPassword) "Ocultar contraseña" else "Mostrar contraseña"
-                            )
-                        }
-                    }
-                )
-                MedidorPassword(password)
 
                 if (rol == RolUsuario.PRESTADOR) {
                     Text("¿Qué servicio ofreces?", style = MaterialTheme.typography.titleMedium)
@@ -304,9 +310,30 @@ fun RegistroScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(checked = acepta, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+                    // texto exacto pedido; la casilla (acepta) empieza SIN marcar (false)
                     Text(
-                        "Acepto las normas de la comunidad y el uso de mis datos según la política de privacidad.",
+                        "Leí y acepto la Política de Privacidad",
                         style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                // enlace que abre la política dentro de la app
+                TextButton(onClick = { verPolitica = true }) { Text("Leer la Política de Privacidad") }
+                if (verPolitica) {
+                    AlertDialog(
+                        onDismissRequest = { verPolitica = false },
+                        confirmButton = { TextButton(onClick = { verPolitica = false }) { Text("Cerrar") } },
+                        title = { Text("Política de Privacidad") },
+                        text = {
+                            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Responsable: equipo FrameFlow, proyecto académico de la PUCE. Contacto: aruy.ec@gmail.com.")
+                                Text("Datos que se guardan: nombre, correo, celular, fecha de nacimiento y contraseña (cifrada). Si ofreces servicios: oficio, descripción, zona y fotos de tus trabajos.")
+                                Text("Para qué: crear tu cuenta, mostrar tu perfil y servicios, y permitir que te contacten por WhatsApp. No vendemos tus datos ni los usamos para publicidad.")
+                                Text("Dónde: base de datos en Neon y fotos en Supabase. No usamos tu ubicación GPS.")
+                                Text("Cuánto tiempo: mientras tu cuenta esté activa, hasta que la elimines.")
+                                Text("Borrar tus datos: Perfil, Eliminar mi cuenta. Se borra al instante y para siempre.")
+                                Text("Texto completo: docs/privacidad.html del repositorio del proyecto.")
+                            }
+                        }
                     )
                 }
                 errorAcepta?.let {
@@ -332,6 +359,90 @@ fun RegistroScreen(
             }
         }
     }
+    }
+}
+
+/** Campos del paso 2, sin estado propio: solo recibe valores y devuelve eventos hacia arriba (state hoisting). */
+@Composable
+private fun FormularioRegistro(
+    nombre: String,
+    onNombre: (String) -> Unit,
+    errorNombre: String?,
+    correo: String,
+    onCorreo: (String) -> Unit,
+    errorCorreo: String?,
+    celular: String,
+    onCelular: (String) -> Unit,
+    errorCelular: String?,
+    fechaNacimiento: String,
+    onFecha: (String) -> Unit,
+    onAbrirCalendario: () -> Unit,
+    errorFecha: String?,
+    password: String,
+    onPassword: (String) -> Unit,
+    errorPassword: String?,
+    verPassword: Boolean,
+    onVerPassword: () -> Unit
+) {
+    AruyCampo(
+        valor = nombre,
+        onValor = onNombre,
+        etiqueta = "Nombre completo",
+        placeholder = "Ejemplo: Lucía Cevallos",
+        error = errorNombre,
+        maxCaracteres = Validaciones.NOMBRE_MAX,
+        teclado = KeyboardOptions(imeAction = ImeAction.Next)
+    )
+    AruyCampo(
+        valor = correo,
+        onValor = onCorreo,
+        etiqueta = "Correo",
+        placeholder = "nombre@correo.com",
+        error = errorCorreo,
+        teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next)
+    )
+    AruyCampo(
+        valor = celular,
+        onValor = onCelular,
+        etiqueta = "Celular",
+        placeholder = "0998765432",
+        ayuda = "Las personas te contactan por este número en WhatsApp.",
+        error = errorCelular,
+        teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next)
+    )
+    AruyCampo(
+        valor = fechaNacimiento,
+        onValor = onFecha,
+        etiqueta = "Fecha de nacimiento",
+        placeholder = "dd/mm/aaaa",
+        ayuda = "Formato dd/mm/aaaa. Aruy es solo para mayores de 18 años.",
+        error = errorFecha,
+        teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+        transformacion = remember { MascaraFecha() },
+        iconoFinal = {
+            IconButton(onClick = onAbrirCalendario) {
+                Icon(Icons.Filled.CalendarMonth, contentDescription = "Elegir la fecha en el calendario")
+            }
+        }
+    )
+    AruyCampo(
+        valor = password,
+        onValor = onPassword,
+        etiqueta = "Contraseña",
+        placeholder = "Mínimo 8 caracteres",
+        error = errorPassword,
+        teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+        transformacion = if (verPassword) VisualTransformation.None else PasswordVisualTransformation(),
+        iconoFinal = {
+            IconButton(onClick = onVerPassword) {
+                Icon(
+                    if (verPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    contentDescription = if (verPassword) "Ocultar contraseña" else "Mostrar contraseña"
+                )
+            }
+        }
+    )
+    MedidorPassword(password)
 }
 
 /** "Paso N de 2": dos segmentos en píldora de 8 dp. */

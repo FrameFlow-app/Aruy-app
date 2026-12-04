@@ -181,6 +181,11 @@ class EditorServicioViewModel(
 
     /** Convierte la foto a WebP, la analiza con ML Kit y la deja lista para subirla al guardar. */
     fun agregarFoto(uri: Uri, desdeCamara: Boolean) {
+        if (_ui.value.titulo.isBlank()) {
+            if (desdeCamara) conversor.borrarTemporal(uri)
+            _mensajes.tryEmit(Aviso.error("Escribe primero el título del servicio: así revisamos que tus fotos correspondan."))
+            return
+        }
         if (!_ui.value.puedeAgregarFoto) {
             if (desdeCamara) conversor.borrarTemporal(uri)
             _mensajes.tryEmit(Aviso.error("Un servicio admite como máximo ${PrestadorRepository.MAX_FOTOS_POR_SERVICIO} fotos."))

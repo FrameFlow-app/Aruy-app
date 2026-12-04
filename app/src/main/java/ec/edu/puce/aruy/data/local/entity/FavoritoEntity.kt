@@ -1,22 +1,26 @@
 package ec.edu.puce.aruy.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 
 /** Servicio guardado como favorito por una persona (cada cuenta tiene los suyos en este teléfono). */
-@Entity(tableName = "favoritos", primaryKeys = ["usuarioId", "servicioId"])
+// Llave primaria autogenerada; el índice único evita guardar dos veces el mismo servicio de la misma cuenta
+@Entity(tableName = "favoritos", indices = [Index(value = ["usuarioId", "servicioId"], unique = true)])
 data class FavoritoEntity(
     val usuarioId: String,
     val servicioId: String,
-    val fechaGuardado: Long = System.currentTimeMillis()
+    val fechaGuardado: Long = System.currentTimeMillis(),
+    @androidx.room.PrimaryKey(autoGenerate = true) val id: Long = 0
 )
 
 /** Prestador bloqueado: sus servicios dejan de verse en el catálogo. */
-@Entity(tableName = "bloqueados", primaryKeys = ["usuarioId", "prestadorId"])
+@Entity(tableName = "bloqueados", indices = [Index(value = ["usuarioId", "prestadorId"], unique = true)])
 data class BloqueadoEntity(
     val usuarioId: String,
     val prestadorId: String,
     val nombre: String,
-    val fecha: Long = System.currentTimeMillis()
+    val fecha: Long = System.currentTimeMillis(),
+    @androidx.room.PrimaryKey(autoGenerate = true) val id: Long = 0
 )
 
 /** Historial de prestadores contactados por WhatsApp desde la app. */
@@ -46,9 +50,10 @@ data class ReporteEntity(
 )
 
 /** "Vistos recientemente". */
-@Entity(tableName = "vistos", primaryKeys = ["usuarioId", "servicioId"])
+@Entity(tableName = "vistos", indices = [Index(value = ["usuarioId", "servicioId"], unique = true)])
 data class VistoEntity(
     val usuarioId: String,
     val servicioId: String,
-    val fecha: Long = System.currentTimeMillis()
+    val fecha: Long = System.currentTimeMillis(),
+    @androidx.room.PrimaryKey(autoGenerate = true) val id: Long = 0
 )

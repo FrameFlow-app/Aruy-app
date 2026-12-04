@@ -93,6 +93,7 @@ import ec.edu.puce.aruy.ui.components.textoPrecio
 import ec.edu.puce.aruy.ui.navigation.RolNavegacion
 import ec.edu.puce.aruy.ui.viewmodel.ActividadLocalViewModel
 import ec.edu.puce.aruy.ui.viewmodel.DetalleViewModel
+import ec.edu.puce.aruy.ui.viewmodel.EstadoDetalle
 import kotlinx.coroutines.launch
 
 private val PESTANAS = listOf("Servicio", "Trabajos", "Opiniones")
@@ -179,10 +180,10 @@ fun DetalleServicioScreen(
     ) { relleno ->
         val item = ui.item
         when {
-            item == null && ui.cargando -> EstadoCargando("Abriendo el servicio…", Modifier.padding(relleno))
+            item == null && ui.estado is EstadoDetalle.Cargando -> EstadoCargando("Abriendo el servicio…", Modifier.padding(relleno))
             item == null -> EstadoVacio(
                 titulo = "No encontramos este servicio",
-                texto = ui.error ?: "Puede que ya no esté disponible.",
+                texto = (ui.estado as? EstadoDetalle.Fallo)?.mensaje ?: "Puede que ya no esté disponible.",
                 icono = Icons.Filled.Close,
                 modifier = Modifier.padding(relleno),
                 textoBoton = "Volver",

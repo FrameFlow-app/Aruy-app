@@ -14,10 +14,11 @@ object DatabaseProvider {
                 AruyDatabase::class.java,
                 "aruy_local_db"
             )
-                // La versión 1 solo tenía favoritos de prueba sin cuenta; al pasar a la versión 2
-                // (datos por cuenta) se empieza de cero. Desde la primera versión publicada se
-                // deben escribir migraciones reales.
-                .fallbackToDestructiveMigration()
+                // 2 a 3 se migra de verdad (favoritos, bloqueados y vistos se conservan). Solo la versión 1,
+                // que tenía favoritos de prueba sin cuenta, se descarta. De aquí en adelante, cada cambio
+                // de esquema lleva su migración y su prueba.
+                .addMigrations(MIGRATION_2_3)
+                .fallbackToDestructiveMigrationFrom(1)
                 .build()
 
             INSTANCE = instance

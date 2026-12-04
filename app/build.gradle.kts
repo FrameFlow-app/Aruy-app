@@ -30,8 +30,8 @@ android {
         applicationId = "ec.edu.puce.aruy"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.7.0"
+        versionCode = 11
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -71,6 +71,13 @@ android {
             val urlProduccion = propiedadesLocales.getProperty("aruy.prodUrl") ?: urlNube
             buildConfigField("String", "BASE_URL", "\"$urlProduccion\"")
         }
+        create("github") {
+            dimension = "entorno"
+            // APK que se distribuye en GitHub Releases; convive con la app de Play (otro applicationId y otra firma).
+            applicationIdSuffix = ".apk"
+            val urlProduccion = propiedadesLocales.getProperty("aruy.prodUrl") ?: urlNube
+            buildConfigField("String", "BASE_URL", "\"$urlProduccion\"")
+        }
     }
 
     buildTypes {
@@ -99,6 +106,8 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+    // Los JSON de schemas/ alimentan a MigrationTestHelper en las pruebas instrumentadas
+    sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
 }
 
 ksp {
@@ -118,6 +127,8 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.material3.windowsize) // Ventanas adaptativas (WindowSizeClass)
+    implementation(libs.androidx.ui.text.google.fonts) // Google Fonts descargadas bajo demanda
     implementation(libs.androidx.material.icons.extended) // Íconos de la interfaz
     implementation(libs.androidx.navigation.compose) // Navegación entre pantallas
     implementation(libs.kotlinx.serialization.json) // Rutas tipadas (@Serializable)
@@ -139,6 +150,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.room.testing) // MigrationTestHelper: prueba de migraciones
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
