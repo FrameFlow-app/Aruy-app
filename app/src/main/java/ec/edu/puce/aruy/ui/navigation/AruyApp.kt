@@ -83,7 +83,6 @@ import ec.edu.puce.aruy.ui.screen.perfil.PermisosScreen
 import ec.edu.puce.aruy.ui.screen.perfil.PrivacidadScreen
 import ec.edu.puce.aruy.ui.screen.auth.BienvenidaScreen
 import ec.edu.puce.aruy.ui.screen.auth.LoginScreen
-import ec.edu.puce.aruy.ui.screen.auth.AUDIT_HASH_REGISTRO
 import ec.edu.puce.aruy.ui.screen.auth.RegistroScreen
 import ec.edu.puce.aruy.ui.screen.auth.SplashScreen
 import ec.edu.puce.aruy.ui.screen.catalogo.BloqueadosScreen
@@ -94,6 +93,7 @@ import ec.edu.puce.aruy.ui.screen.catalogo.InicioScreen
 import ec.edu.puce.aruy.ui.screen.catalogo.MisReportesScreen
 import ec.edu.puce.aruy.ui.screen.catalogo.NormasScreen
 import ec.edu.puce.aruy.ui.screen.perfil.AcercaScreen
+import ec.edu.puce.aruy.ui.screen.admin.MonitoreoScreen
 import ec.edu.puce.aruy.ui.screen.catalogo.PrestadorPublicoScreen
 import ec.edu.puce.aruy.ui.screen.prestador.EditorServicioScreen
 import ec.edu.puce.aruy.ui.screen.prestador.MisServiciosScreen
@@ -111,13 +111,18 @@ import ec.edu.puce.aruy.ui.viewmodel.CatalogoViewModel
 import ec.edu.puce.aruy.ui.viewmodel.DetalleViewModel
 import ec.edu.puce.aruy.ui.viewmodel.EditorServicioViewModel
 import ec.edu.puce.aruy.ui.viewmodel.MisServiciosViewModel
+import ec.edu.puce.aruy.ui.viewmodel.MonitoreoViewModel
 import ec.edu.puce.aruy.ui.viewmodel.PrestadorViewModel
 import ec.edu.puce.aruy.ui.viewmodel.fabricaVm
 
 /** null mientras no hay una persona identificada (cargando o sin sesión). */
 internal fun rolDe(estado: EstadoSesion): RolNavegacion? = when (estado) {
     is EstadoSesion.Autenticada ->
-        if (estado.sesion.usuario.rol == RolUsuario.PRESTADOR) RolNavegacion.PRESTADOR else RolNavegacion.CONTRATANTE
+        when (estado.sesion.usuario.rol) {
+            RolUsuario.PRESTADOR -> RolNavegacion.PRESTADOR
+            RolUsuario.ADMIN -> RolNavegacion.ADMIN
+            RolUsuario.CONTRATANTE -> RolNavegacion.CONTRATANTE
+        }
     EstadoSesion.Invitado -> RolNavegacion.INVITADO
     EstadoSesion.Cargando, EstadoSesion.SinSesion -> null
 }
@@ -164,6 +169,7 @@ fun AruyApp(
     val accionesCuenta = AccionesCuenta(
         esInvitado = rol == RolNavegacion.INVITADO,
         esPrestador = rol == RolNavegacion.PRESTADOR,
+        esAdmin = rol == RolNavegacion.ADMIN,
         onSolicitudes = { navController.navigate(Destino.Solicitudes) },
         onEditarPerfil = { navController.navigate(Destino.EditarPerfil) },
         onPro = { navController.navigate(Destino.Pro) },
@@ -186,7 +192,8 @@ fun AruyApp(
                 // Mientras la app está a la vista, se pregunta cada 45 segundos (se detiene sola en segundo plano)
                 propietarioCiclo.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     while (true) {
-                        contenedor.resumenSolicitudes.refrescar()
+                        // El administrador no tiene solicitudes: no se le pregunta por ellas
+                        if (rol != RolNavegacion.ADMIN) contenedor.resumenSolicitudes.refrescar()
                         delay(INTERVALO_SOLICITUDES_MS)
                     }
                 }
@@ -195,6 +202,7 @@ fun AruyApp(
                 contenedor.resumenSolicitudes.limpiar()
                 contenedor.programadorAvisos.desactivar()
                 contenedor.avisosSolicitudesStore.borrar()
+                contenedor.alertasAdminStore.borrar()
             }
             else -> Unit // todavía se está leyendo la sesión guardada: no se toca nada
         }
@@ -336,7 +344,7 @@ fun AruyApp(
                         navController.irLimpio(
                             when (actual) {
                                 is EstadoSesion.Autenticada -> destinoInicial(rolDe(actual) ?: RolNavegacion.INVITADO)
-                                EstadoSesion.Invitado -> Destino.Inicio(auditHash = AUDIT_HASH_REGISTRO) // EXAMEN (Caso 1)
+                                EstadoSesion.Invitado -> Destino.Inicio
                                 else -> Destino.Bienvenida
                             }
                         )
@@ -348,7 +356,7 @@ fun AruyApp(
                         onIniciarSesion = { navController.navigate(Destino.Login) },
                         onExplorar = {
                             authViewModel.entrarComoInvitado()
-                            navController.irLimpio(Destino.Inicio(auditHash = AUDIT_HASH_REGISTRO)) // EXAMEN (Caso 1)
+                            navController.irLimpio(Destino.Inicio)
                         }
                     )
                 }
@@ -368,10 +376,19 @@ fun AruyApp(
                     )
                 }
 
-                // EXAMEN (Caso 1): composable<Destino.Inicio> ya exige el contrato tipado; toRoute<T>() deserializa
-                // el argumento desde el back stack sin Strings magicos (RDA-2 Tema 7y8, 2.2.3).
-                composable<Destino.Inicio> { entrada ->
-                    val argumentosInicio = entrada.toRoute<Destino.Inicio>()
+                composable<Destino.Monitoreo> {
+                    Protegida(Rutas.MONITOREO, rol, irAlInicio) {
+                        val vm: MonitoreoViewModel = viewModel(factory = contenedor.monitoreoViewModelFactory)
+                        MonitoreoScreen(
+                            viewModel = vm,
+                            nombre = (estadoSesion as? EstadoSesion.Autenticada)?.sesion?.usuario?.nombre.orEmpty(),
+                            fotoUrl = (estadoSesion as? EstadoSesion.Autenticada)?.sesion?.usuario?.fotoPerfil,
+                            cuenta = accionesCuenta
+                        )
+                    }
+                }
+
+                composable<Destino.Inicio> {
                     Protegida(Rutas.INICIO, rol, irAlInicio) {
                         InicioScreen(
                             catalogo = catalogo,
@@ -379,7 +396,6 @@ fun AruyApp(
                             nombre = (estadoSesion as? EstadoSesion.Autenticada)?.sesion?.usuario?.nombre,
                             fotoUrl = (estadoSesion as? EstadoSesion.Autenticada)?.sesion?.usuario?.fotoPerfil,
                             invitado = rol == RolNavegacion.INVITADO,
-                            auditHash = argumentosInicio.auditHash, // EXAMEN (Caso 1)
                             onBuscar = { navController.navigate(Destino.Buscar(foco = true)) },
                             onCategoria = { navController.navigate(Destino.Buscar(cat = it.name)) },
                             onVerTodos = { orden ->
@@ -394,6 +410,7 @@ fun AruyApp(
                             onOfrecer = { navController.navigate(Destino.Ofrecer) },
                             solicitudesNuevas = resumenSolicitudes.nuevas,
                             onSolicitudes = { navController.navigate(Destino.Solicitudes) },
+                            soloLectura = rol == RolNavegacion.ADMIN,
                             cuenta = accionesCuenta
                         )
                     }
@@ -442,11 +459,12 @@ fun AruyApp(
                                 onNormas = { navController.navigate(Destino.Normas) },
                                 onBaja = { navController.navigate(Destino.Baja) },
                                 onCerrarSesion = authViewModel::cerrarSesion,
+                                esAdmin = rol == RolNavegacion.ADMIN,
                                 puedeOfrecer = rol == RolNavegacion.CONTRATANTE,
                                 onOfrecer = { navController.navigate(Destino.Ofrecer) },
                                 solicitudesNuevas = resumenSolicitudes.nuevas,
                                 onSolicitudes = { navController.navigate(Destino.Solicitudes) },
-                                // EXAMEN (Parte 1): navegación tipada hacia "Acerca de"
+                                // navegación tipada hacia "Acerca de"
                                 onAcerca = { navController.navigate(Destino.Acerca) }
                             )
                         }
@@ -580,7 +598,7 @@ fun AruyApp(
                         MisReportesScreen(actividad, onVolver = { navController.popBackStack() }, onVerNormas = { navController.navigate(Destino.Normas) })
                     }
                 }
-                // EXAMEN (Parte 1): destino de la pantalla "Acerca de"
+                // destino de la pantalla "Acerca de"
                 composable<Destino.Acerca> {
                     AcercaScreen(onVolver = { navController.popBackStack() })
                 }

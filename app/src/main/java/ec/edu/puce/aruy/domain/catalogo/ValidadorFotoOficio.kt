@@ -6,10 +6,17 @@ import java.util.Locale
 
 /** Resultado de revisar si una foto corresponde al servicio. */
 sealed interface ResultadoFoto {
-    object Aceptada : ResultadoFoto
+    /** La foto sirve. [etiquetas] son lo que vio la IA (en español); [nota] se muestra si no se pudo analizar. */
+    data class Aceptada(val etiquetas: List<String> = emptyList(), val nota: String? = null) : ResultadoFoto
 
-    /** [mensaje] se muestra tal cual a la persona; [detectado] son las etiquetas (en español) que vio la IA. */
-    data class Rechazada(val mensaje: String, val detectado: List<String>) : ResultadoFoto
+    /**
+     * No parece del servicio, pero la persona decide: [mensaje] se muestra tal cual y [detectado] son las
+     * etiquetas (en español) que vio la IA. Se puede subir igual.
+     */
+    data class Dudosa(val detectado: List<String>, val mensaje: String) : ResultadoFoto
+
+    /** Solo para casos realmente inválidos (hoy ninguno). [mensaje] se muestra tal cual. */
+    data class Rechazada(val mensaje: String) : ResultadoFoto
 }
 
 /**
@@ -20,12 +27,11 @@ sealed interface ResultadoFoto {
  *
  * 1. Se mira el TÍTULO y la descripción del servicio (y la categoría) para saber qué se espera ver:
  *    "Limpieza de casas" -> una casa por dentro (cuarto, cocina, baño...); "Desarrollo de apps" -> pantallas, etc.
- * 2. Si el servicio es de un tipo conocido, la foto debe tener AL MENOS UNA etiqueta esperada.
- *    Si no hay ninguna (o no se reconoció nada), se rechaza: "No pudimos reconocer ... Intenta con otra imagen".
- * 3. Si el título no corresponde a ningún tipo conocido, se aplica una regla suave: solo se rechaza lo claramente
- *    ajeno (selfie, comida, mascotas, calle, pantallas...).
- * Una selfie y una calle (sin obra) se rechazan siempre. Es una ayuda de confianza, no una prueba de que el trabajo
- * sea real.
+ * 2. Si el servicio es de un tipo conocido, la foto debería tener AL MENOS UNA etiqueta esperada.
+ *    Si no hay ninguna, o es una selfie o una calle donde no corresponde, la foto es [ResultadoFoto.Dudosa]:
+ *    se avisa y la persona decide si la sube igual. Nunca se rechaza en duro por el oficio.
+ * 3. Si el título no corresponde a ningún tipo conocido, solo se duda de lo claramente ajeno.
+ * 4. Si no se reconoció nada, la foto se acepta con una nota: se publicará igual.
  */
 object ValidadorFotoOficio {
 
@@ -151,9 +157,28 @@ object ValidadorFotoOficio {
         CategoriaServicio.ALBANILERIA -> ESCENA_HOGAR + setOf("wheelbarrow", "soil", "sand", "rock", "infrastructure", "factory")
         CategoriaServicio.PINTURA -> ESCENA_HOGAR + setOf("watercolor paint", "roller")
         CategoriaServicio.CARPINTERIA -> ESCENA_HOGAR + setOf("drawer", "shelf", "desk", "chair", "bench", "armrest")
+        CategoriaServicio.CERRAJERIA -> ESCENA_HOGAR + setOf("metal", "door", "window", "chain")
         CategoriaServicio.BELLEZA -> ETIQUETAS_BELLEZA
+        // Las categorías que ya tienen una familia (por palabras del título) usan sus mismas etiquetas
+        CategoriaServicio.LIMPIEZA -> familia("limpi")
+        CategoriaServicio.JARDINERIA -> familia("jardin")
+        CategoriaServicio.TECNOLOGIA -> familia("aplicac")
+        CategoriaServicio.MECANICA -> familia("mecanic")
+        CategoriaServicio.COCINA -> familia("cocin")
+        CategoriaServicio.COSTURA -> familia("costur")
+        CategoriaServicio.MASCOTAS -> familia("veterin")
+        CategoriaServicio.CLASES -> familia("clase")
+        CategoriaServicio.CUIDADO -> familia("ninera")
+        CategoriaServicio.MUDANZAS -> familia("mudanza")
+        CategoriaServicio.EVENTOS -> familia("evento")
         CategoriaServicio.OTROS, null -> emptySet()
     }
+
+    /** Etiquetas de la familia que se reconoce por la palabra [raiz]. */
+    private fun familia(raiz: String): Set<String> = FAMILIAS.first { raiz in it.raices }.etiquetas
+
+    /** Categorías donde la calle es parte del trabajo. */
+    private val CATEGORIAS_CON_CALLE = setOf(CategoriaServicio.MECANICA, CategoriaServicio.MUDANZAS, CategoriaServicio.EVENTOS)
 
     /** Calle y ciudad (etiqueta exacta): una foto con esto se rechaza, salvo que haya una obra o sea mecánica/transporte/eventos. */
     private val CALLE = setOf("road", "asphalt", "skyline", "skyscraper")
@@ -189,37 +214,39 @@ object ValidadorFotoOficio {
         val familias = FAMILIAS.filter { f -> tokens.any { t -> t in f.exactas || f.raices.any { t.startsWith(it) } } }
         val esperadas = (etiquetasDeCategoria(categoria) + familias.flatMap { it.etiquetas }).toSet()
 
-        val permiteRetratos = categoria == CategoriaServicio.BELLEZA || familias.any { it.retratos }
-        val permiteCalle = familias.any { it.calle }
+        val permiteRetratos = categoria == CategoriaServicio.BELLEZA || categoria == CategoriaServicio.EVENTOS || familias.any { it.retratos }
+        val permiteCalle = categoria in CATEGORIAS_CON_CALLE || familias.any { it.calle }
         val hayRetrato = "selfie" in originales && !permiteRetratos
         val hayCalle = !permiteCalle && "construction" !in originales && originales.any { it in CALLE }
 
+        // Sin etiquetas no hay nada que comparar: se publica igual
+        if (etiquetas.isEmpty()) return ResultadoFoto.Aceptada(emptyList(), NOTA_SIN_ANALISIS)
+
         val acepta = if (esperadas.isNotEmpty()) {
             // Servicio conocido: tiene que verse algo de lo esperado, y ni una selfie ni una calle
-            etiquetas.isNotEmpty() && originales.any { it in esperadas } && !hayRetrato && !hayCalle
+            originales.any { it in esperadas } && !hayRetrato && !hayCalle
         } else {
-            // Servicio sin tipo conocido ("Otros"): solo se rechaza lo claramente ajeno
-            etiquetas.isEmpty() || (!hayRetrato && !hayCalle && !hayAjenaSinTrabajo(originales))
-        }
-        if (acepta) return ResultadoFoto.Aceptada
-
-        if (etiquetas.isEmpty()) {
-            return ResultadoFoto.Rechazada("No pudimos reconocer qué muestra la foto. Intenta con otra imagen más clara.", emptyList())
+            // Servicio sin tipo conocido ("Otros"): solo se duda de lo claramente ajeno
+            !hayRetrato && !hayCalle && !hayAjenaSinTrabajo(originales)
         }
         val detectado = etiquetas
             .sortedByDescending { it.confianza }
             .take(3)
             .map { nombreEnEspanol(it.original.lowercase(Locale.ROOT).trim(), it) }
             .distinct()
+        if (acepta) return ResultadoFoto.Aceptada(detectado)
+
         val nombre = titulo.trim().take(40)
         val de = when {
-            nombre.isNotEmpty() -> " de «$nombre»"
-            categoria != null && categoria != CategoriaServicio.OTROS -> " de ${categoria.etiqueta.lowercase(ES)}"
-            else -> ""
+            nombre.isNotEmpty() -> "«$nombre»"
+            categoria != null && categoria != CategoriaServicio.OTROS -> categoria.etiqueta.lowercase(ES)
+            else -> "este servicio"
         }
-        val mensaje = "No pudimos reconocer en esta foto un trabajo$de. Detectamos: ${detectado.joinToString(", ")}. Intenta con otra imagen."
-        return ResultadoFoto.Rechazada(mensaje, detectado)
+        val mensaje = "Esta foto no parece de $de. Detectamos: ${detectado.joinToString(", ")}. ¿Quieres subirla igual?"
+        return ResultadoFoto.Dudosa(detectado, mensaje)
     }
+
+    const val NOTA_SIN_ANALISIS = "No pudimos analizar esta foto; se publicará igual."
 
     /** Servicios sin tipo conocido: ¿hay algo claramente ajeno y ninguna pista de trabajo? */
     private fun hayAjenaSinTrabajo(originales: List<String>): Boolean {

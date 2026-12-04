@@ -15,13 +15,19 @@ object MensajesPrestador {
                 404 -> return "No encontramos el servicio. Puede que ya se haya eliminado."
                 409 -> return "Este servicio ya tiene 3 fotos, el máximo permitido."
                 413 -> return "La foto es demasiado grande para enviarla."
-                422 -> return "No se pudo reducir la foto a 500 KB. Prueba con otra más pequeña."
+                422 -> return mensajeDeFoto422(error, "No se pudo reducir la foto a 500 KB. Prueba con otra más pequeña.")
                 429 -> return "Subiste muchas fotos en poco tiempo. Espera unos minutos."
                 502 -> return "No se pudo guardar la foto en el almacenamiento. Inténtalo de nuevo."
                 503 -> return "El servidor no puede guardar fotos ahora mismo. Inténtalo más tarde."
             }
         }
         return ApiErrorHandler.obtenerMensaje(error)
+    }
+
+    /** Con 422 el servidor puede decir que la foto es para adultos (`campo: "foto"`): se muestra su texto tal cual. */
+    fun mensajeDeFoto422(error: HttpException, respaldo: String): String {
+        val detalle = ApiErrorHandler.detalleDelServidor(error)
+        return if (detalle.campo == "foto" && !detalle.mensaje.isNullOrBlank()) detalle.mensaje else respaldo
     }
 
     /** `POST`, `PATCH` y `DELETE` de `/servicios`. */

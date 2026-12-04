@@ -3,6 +3,7 @@ package ec.edu.puce.aruy.data.repository
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 import com.google.gson.JsonNull
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import ec.edu.puce.aruy.data.mapper.toDomain
 import ec.edu.puce.aruy.data.remote.api.PrestadorApi
@@ -12,6 +13,8 @@ import ec.edu.puce.aruy.data.remote.dto.PerfilPropioDto
 import ec.edu.puce.aruy.domain.model.PerfilPrestador
 import ec.edu.puce.aruy.domain.model.Usuario
 import ec.edu.puce.aruy.domain.repository.FotoPerfilRepository
+import ec.edu.puce.aruy.data.mapper.oficiosDe
+import ec.edu.puce.aruy.domain.validation.Oficios
 import ec.edu.puce.aruy.domain.validation.Validaciones
 
 /** Mis datos de cuenta: el correo solo lo devuelve `GET /usuarios/yo`. */
@@ -19,7 +22,8 @@ data class MisDatos(val usuario: Usuario, val email: String?)
 
 /** Datos que el prestador puede editar de su perfil público. */
 data class DatosPerfilPrestador(
-    val oficio: String,
+    /** De 1 a 3 oficios; el primero es el principal. */
+    val oficios: List<String>,
     val zona: String,
     val descripcion: String?,
     val anios: Int?
@@ -67,7 +71,7 @@ class PerfilRepository(
     private fun PerfilPropioDto.toPerfil() = PerfilPrestador(
         id = id,
         usuarioId = usuarioId.orEmpty(),
-        oficioPrincipal = oficioPrincipal.orEmpty(),
+        oficios = oficiosDe(oficios, oficioPrincipal),
         descripcionProfesional = descripcionProfesional,
         zonaCobertura = zonaCobertura.orEmpty(),
         aniosExperiencia = aniosExperiencia,
@@ -77,7 +81,9 @@ class PerfilRepository(
     companion object {
         /** La descripción y los años vacíos viajan como `null` para borrarlos. */
         fun cuerpoDePerfil(datos: DatosPerfilPrestador): JsonObject = JsonObject().apply {
-            addProperty("oficio_principal", datos.oficio.trim())
+            val oficios = Oficios.limpiar(datos.oficios)
+            addProperty("oficio_principal", oficios.firstOrNull().orEmpty())
+            add("oficios", JsonArray().apply { oficios.forEach { add(it) } })
             addProperty("zona_cobertura", datos.zona.trim())
             val descripcion = datos.descripcion?.trim().orEmpty()
             if (descripcion.isEmpty()) add("descripcion_profesional", JsonNull.INSTANCE)

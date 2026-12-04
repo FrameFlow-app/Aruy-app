@@ -6,12 +6,13 @@
   "scripts": {
     "start": "node index.js",
     "db:aplicar": "node db/aplicar.js",
-    "test": "node --test test/limites.test.js test/token.test.js test/cola.test.js test/proceso.test.js test/cuenta-unica.test.js test/mantener-activo.test.js test/titulo.test.js test/registro.test.js test/edad.test.js test/edad-sin-columna.test.js test/renovar.test.js test/solicitudes.test.js test/esquema.test.js test/limites-contenido.test.js test/mensajes.test.js test/recuperar.test.js test/avisos.test.js test/cors.test.js"
+    "test": "node --test test/limites.test.js test/token.test.js test/cola.test.js test/proceso.test.js test/cuenta-unica.test.js test/mantener-activo.test.js test/titulo.test.js test/registro.test.js test/edad.test.js test/edad-sin-columna.test.js test/renovar.test.js test/solicitudes.test.js test/esquema.test.js test/limites-contenido.test.js test/mensajes.test.js test/recuperar.test.js test/avisos.test.js test/cors.test.js test/moderacion-eventos.test.js test/oficios.test.js test/admin.test.js"
   },
   "keywords": [],
   "type": "commonjs",
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "buffer": "^6.0.3",
     "dotenv": "^18.0.8",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.1",

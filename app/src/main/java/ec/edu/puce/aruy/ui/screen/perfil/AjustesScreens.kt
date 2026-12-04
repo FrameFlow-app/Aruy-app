@@ -268,7 +268,7 @@ private fun Dato(titulo: String, texto: String) {
     }
 }
 
-// EXAMEN (Parte 1): pantalla "Acerca de". Lleva el texto institucional exacto que pide el profesor,
+// pantalla "Acerca de". Lleva el texto institucional exacto que pide el profesor,
 // el aviso de versión beta y el correo de contacto del equipo (no el institucional).
 @Composable
 fun AcercaScreen(onVolver: () -> Unit) {

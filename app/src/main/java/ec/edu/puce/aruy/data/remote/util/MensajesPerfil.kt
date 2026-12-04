@@ -24,7 +24,7 @@ object MensajesPerfil {
                 400 -> return "No pudimos leer esa imagen. Prueba con otra foto."
                 413 -> return "La foto pesa demasiado. Elige una de menos de 5 MB."
                 415 -> return "Ese formato no es válido. Usa una foto JPG, PNG o WebP."
-                422 -> return "No pudimos reducir la foto. Prueba con otra más pequeña."
+                422 -> return MensajesPrestador.mensajeDeFoto422(error, "No pudimos reducir la foto. Prueba con otra más pequeña.")
                 502, 503 -> return "El almacenamiento de fotos no está disponible ahora. Inténtalo en unos minutos."
             }
         }

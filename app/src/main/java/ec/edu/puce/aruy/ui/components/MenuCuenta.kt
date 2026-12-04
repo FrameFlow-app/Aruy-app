@@ -39,7 +39,9 @@ class AccionesCuenta(
     val onPermisos: () -> Unit,
     val onCerrarSesion: () -> Unit,
     val onIniciarSesion: () -> Unit,
-    val onCrearCuenta: () -> Unit
+    val onCrearCuenta: () -> Unit,
+    /** El administrador no tiene solicitudes ni Aruy Pro: su menú es más corto. */
+    val esAdmin: Boolean = false
 )
 
 /** Hoja "Tu cuenta": foto, nombre, rol y atajos a las pantallas de la cuenta. */
@@ -76,7 +78,14 @@ fun MenuCuenta(
                     textAlign = TextAlign.Center
                 )
             } else {
-                Pastilla(if (acciones.esPrestador) "Prestador" else "Contratante", tipo = TipoPastilla.INFO)
+                Pastilla(
+                    when {
+                        acciones.esAdmin -> "Administrador"
+                        acciones.esPrestador -> "Prestador"
+                        else -> "Contratante"
+                    },
+                    tipo = TipoPastilla.INFO
+                )
             }
         }
         Column(Modifier.padding(bottom = Espacios.s)) {
@@ -84,7 +93,7 @@ fun MenuCuenta(
                 FilaAjuste(Icons.AutoMirrored.Filled.Login, "Iniciar sesión", ir(acciones.onIniciarSesion))
                 FilaAjuste(Icons.Filled.PersonAdd, "Crear cuenta", ir(acciones.onCrearCuenta))
             } else {
-                FilaAjuste(Icons.Filled.Inbox, "Mis solicitudes", ir(acciones.onSolicitudes))
+                if (!acciones.esAdmin) FilaAjuste(Icons.Filled.Inbox, "Mis solicitudes", ir(acciones.onSolicitudes))
                 FilaAjuste(Icons.Filled.Edit, "Editar perfil", ir(acciones.onEditarPerfil))
                 if (acciones.esPrestador) FilaAjuste(Icons.Filled.Star, "Aruy Pro", ir(acciones.onPro))
                 FilaAjuste(Icons.Filled.Settings, "Ajustes", ir(acciones.onAjustes))

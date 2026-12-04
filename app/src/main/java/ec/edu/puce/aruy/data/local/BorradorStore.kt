@@ -17,7 +17,8 @@ data class BorradorServicio(
     val descripcion: String = "",
     val categoria: String? = null,
     val precio: String = "",
-    val disponible: Boolean = true
+    val disponible: Boolean = true,
+    val categoriaOtro: String = ""
 ) {
     val vacio: Boolean get() = titulo.isBlank() && descripcion.isBlank() && categoria == null && precio.isBlank()
 }

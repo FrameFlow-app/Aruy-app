@@ -71,6 +71,7 @@ import ec.edu.puce.aruy.ui.components.BotonQuitarFoto
 import ec.edu.puce.aruy.ui.components.BotonRelleno
 
 import ec.edu.puce.aruy.ui.components.DialogoConfirmacion
+import ec.edu.puce.aruy.ui.components.DialogoFotoDudosa
 import ec.edu.puce.aruy.ui.components.EstadoCargando
 import ec.edu.puce.aruy.ui.components.HojaAgregarFoto
 import ec.edu.puce.aruy.ui.components.Pastilla
@@ -115,8 +116,19 @@ fun EditorServicioScreen(
                         .padding(horizontal = Espacios.l, vertical = Espacios.s),
                     verticalArrangement = Arrangement.spacedBy(Espacios.xl)
                 ) {
+                    AruyCampo(
+                        valor = ui.titulo,
+                        onValor = viewModel::cambiarTitulo,
+                        etiqueta = "Título del servicio",
+                        placeholder = "Ejemplo: Instalación de breakers y luminarias",
+                        error = ui.errorTitulo,
+                        maxCaracteres = ValidacionesServicio.TITULO_MAX,
+                        teclado = KeyboardOptions(imeAction = ImeAction.Next)
+                    )
+
                     SeccionFotos(
                         ui = ui,
+                        tituloListo = ui.titulo.isNotBlank(),
                         onAgregar = { hojaFoto = true },
                         onQuitarPendiente = viewModel::quitarPendiente,
                         onQuitarGuardada = { fotoPorQuitar = it }
@@ -129,16 +141,6 @@ fun EditorServicioScreen(
                         }
                     }
 
-                    AruyCampo(
-                        valor = ui.titulo,
-                        onValor = viewModel::cambiarTitulo,
-                        etiqueta = "Título del servicio",
-                        placeholder = "Ejemplo: Instalación de breakers y luminarias",
-                        error = ui.errorTitulo,
-                        maxCaracteres = ValidacionesServicio.TITULO_MAX,
-                        teclado = KeyboardOptions(imeAction = ImeAction.Next)
-                    )
-
                     Column(verticalArrangement = Arrangement.spacedBy(Espacios.m)) {
                         Text("Categoría", style = MaterialTheme.typography.titleMedium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacios.s), verticalArrangement = Arrangement.spacedBy(Espacios.s)) {
@@ -147,6 +149,18 @@ fun EditorServicioScreen(
                             }
                         }
                         ui.errorCategoria?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                        if (ui.categoria == CategoriaServicio.OTROS) {
+                            AruyCampo(
+                                valor = ui.categoriaOtro,
+                                onValor = viewModel::cambiarCategoriaOtro,
+                                etiqueta = "¿Qué servicio ofreces?",
+                                placeholder = "Ejemplo: Arreglo de bicicletas",
+                                ayuda = "${ui.categoriaOtro.length} / ${ValidacionesServicio.CATEGORIA_OTRO_MAX}",
+                                error = ui.errorCategoriaOtro,
+                                maxCaracteres = ValidacionesServicio.CATEGORIA_OTRO_MAX,
+                                teclado = KeyboardOptions(imeAction = ImeAction.Next)
+                            )
+                        }
                     }
 
                     AruyCampo(
@@ -205,6 +219,14 @@ fun EditorServicioScreen(
 
     if (hojaFoto) HojaAgregarFoto(acciones, onCerrar = { hojaFoto = false })
 
+    ui.fotoDudosa?.let { dudosa ->
+        DialogoFotoDudosa(
+            mensaje = dudosa.mensaje,
+            onElegirOtra = viewModel::descartarFotoDudosa,
+            onSubirIgual = viewModel::confirmarFotoDudosa
+        )
+    }
+
     fotoPorQuitar?.let { foto ->
         DialogoConfirmacion(
             titulo = "¿Quitar esta foto?",
@@ -233,6 +255,7 @@ private val TamanoFoto = 120.dp
 @Composable
 private fun SeccionFotos(
     ui: ec.edu.puce.aruy.ui.viewmodel.EditorUi,
+    tituloListo: Boolean,
     onAgregar: () -> Unit,
     onQuitarPendiente: (Long) -> Unit,
     onQuitarGuardada: (FotoPortafolio) -> Unit
@@ -269,7 +292,7 @@ private fun SeccionFotos(
                 val radio = with(LocalDensity.current) { 20.dp.toPx() }
                 Surface(
                     onClick = onAgregar,
-                    enabled = ui.puedeAgregarFoto,
+                    enabled = ui.puedeAgregarFoto && tituloListo,
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
@@ -296,6 +319,13 @@ private fun SeccionFotos(
                     }
                 }
             }
+        }
+        if (!tituloListo) {
+            Text(
+                "Escribe primero el título del servicio: así revisamos que tus fotos correspondan.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         ui.errorFotos?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error) }
         Text(

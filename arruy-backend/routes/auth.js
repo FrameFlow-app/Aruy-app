@@ -4,9 +4,10 @@ const bcrypt = require('bcryptjs');
 const pool = require('../db');
 const { registrarError } = require('../registro');
 const { firmarToken, exigirToken } = require('../middleware/auth');
-const { edadEnAnios, EDAD_MINIMA, textoValido, esEmail, passwordValida, ROLES } = require('../validar');
+const { edadEnAnios, EDAD_MINIMA, textoValido, esEmail, passwordValida, limpiarOficios, ROLES } = require('../validar');
 const { urlPublica } = require('../almacenamiento');
 const correo = require('../correo');
+const { registrarAcceso } = require('../actividad');
 
 const router = express.Router();
 
@@ -39,7 +40,7 @@ async function guardaFechaNacimiento(client) {
 router.post('/registro', async (req, res) => {
   const {
     nombre, telefono, email, password, rol, fecha_nacimiento,
-    oficio_principal, zona_cobertura, descripcion_profesional, anios_experiencia,
+    oficios, oficio_principal, zona_cobertura, descripcion_profesional, anios_experiencia,
   } = req.body || {};
 
   if (!textoValido(nombre, 100)) return res.status(400).json({ error: 'nombre es obligatorio' });
@@ -59,10 +60,11 @@ router.post('/registro', async (req, res) => {
   if (edad < EDAD_MINIMA) {
     return res.status(400).json({ error: `Aruy es solo para mayores de ${EDAD_MINIMA} anos`, campo: 'fecha_nacimiento' });
   }
+  let listaOficios = null;
   if (rol === 'PRESTADOR') {
-    if (!textoValido(oficio_principal, 100)) {
-      return res.status(400).json({ error: 'oficio_principal es obligatorio para un PRESTADOR' });
-    }
+    const o = limpiarOficios({ oficios, oficio_principal });
+    if (o.error) return res.status(400).json({ error: o.error, campo: 'oficios' });
+    listaOficios = o.oficios;
     if (!textoValido(zona_cobertura, 100)) {
       return res.status(400).json({ error: 'zona_cobertura es obligatoria para un PRESTADOR' });
     }
@@ -110,12 +112,12 @@ router.post('/registro', async (req, res) => {
       perfilId = crypto.randomUUID();
       await client.query(
         `INSERT INTO perfiles_prestadores
-           (id, usuario_id, oficio_principal, descripcion_profesional, zona_cobertura, anios_experiencia, disponible)
-         VALUES ($1, $2, $3, $4, $5, $6, true)`,
+           (id, usuario_id, oficio_principal, descripcion_profesional, zona_cobertura, anios_experiencia, disponible, oficios)
+         VALUES ($1, $2, $3, $4, $5, $6, true, $7)`,
         [
-          perfilId, u.id, oficio_principal.trim(),
+          perfilId, u.id, listaOficios[0],
           descripcion_profesional == null ? null : descripcion_profesional.trim(),
-          zona_cobertura.trim(), anios_experiencia ?? null,
+          zona_cobertura.trim(), anios_experiencia ?? null, listaOficios,
         ]
       );
     }
@@ -155,6 +157,7 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Correo o contrasena incorrectos' });
     }
     delete u.password_hash;
+    registrarAcceso(u.id);
     const p = await pool.query('SELECT id FROM perfiles_prestadores WHERE usuario_id = $1', [u.id]);
     res.json({
       token: firmarToken(u),
@@ -174,6 +177,7 @@ router.post('/renovar', exigirToken, async (req, res) => {
     const r = await pool.query(`SELECT ${COLUMNAS_PUBLICAS} FROM usuarios WHERE id = $1`, [req.usuario.id]);
     const u = r.rows[0];
     if (!u || u.activo === false) return res.status(401).json({ error: 'Esta cuenta ya no existe' });
+    registrarAcceso(u.id);
     const p = await pool.query('SELECT id FROM perfiles_prestadores WHERE usuario_id = $1', [u.id]);
     res.json({
       token: firmarToken(u),

@@ -14,7 +14,7 @@ const idPath = (descripcion) => ({
 
 const conToken = [{ bearerAuth: [] }];
 
-const CATEGORIAS = ['PLOMERIA', 'ELECTRICIDAD', 'ALBANILERIA', 'PINTURA', 'CARPINTERIA', 'BELLEZA', 'OTROS'];
+const { CATEGORIAS } = require('./validar');
 
 const info = {
   title: 'Aruy API',
@@ -36,8 +36,10 @@ const tags = [
   { name: 'Perfiles', description: 'Perfil del prestador (oficio y zona)' },
   { name: 'Servicios', description: 'Catálogo de servicios y su publicación' },
   { name: 'Fotos', description: 'Etiquetas de las fotos del portafolio (IA)' },
+  { name: 'Moderación', description: 'Avisos de la app cuando bloquea una foto en el celular' },
   { name: 'Avisos', description: 'Mantenimiento y versiones de la app (público)' },
   { name: 'Solicitudes', description: 'Pedirle un servicio a un prestador, dentro de la app' },
+  { name: 'Administración', description: 'Panel de monitoreo (solo rol ADMIN)' },
 ];
 
 const ref = (nombre) => ({ $ref: `#/components/schemas/${nombre}` });
@@ -53,6 +55,32 @@ const paths = {
           description: 'El servidor está funcionando',
           content: json({ type: 'object', properties: { estado: { type: 'string', example: 'ok' } } }),
         },
+      },
+    },
+  },
+
+  '/moderacion/eventos': {
+    post: {
+      tags: ['Moderación'],
+      summary: 'Avisar que la app bloqueó una foto',
+      description:
+        'La app avisa cuando bloquea una foto para adultos **en el celular** (filtro local); **no se envía la foto**. ' +
+        'Solo se guarda el evento (usuario y origen) para el contador `fotos_bloqueadas_30d` del panel. ' +
+        'Límite: 30 eventos por usuario por hora; si se pasa se responde 204 igual pero no se guarda.',
+      security: conToken,
+      requestBody: {
+        required: true,
+        content: json({
+          type: 'object',
+          required: ['origen'],
+          properties: { origen: { type: 'string', enum: ['servicio', 'portafolio', 'perfil', 'registro'] } },
+          example: { origen: 'perfil' },
+        }),
+      },
+      responses: {
+        204: { description: 'Aviso recibido (sin cuerpo)' },
+        400: errorRespuesta('`origen` inválido (`campo: "origen"`)'),
+        401: errorRespuesta('Falta el token o es inválido'),
       },
     },
   },
@@ -441,7 +469,8 @@ const components = {
         password: { type: 'string', minLength: 8, description: 'Mínimo 8 caracteres' },
         rol: { type: 'string', enum: ['PRESTADOR', 'CONTRATANTE'] },
         foto_perfil: { type: 'string', nullable: true },
-        oficio_principal: { type: 'string', description: 'Obligatorio si el rol es PRESTADOR' },
+        oficio_principal: { type: 'string', description: 'Obligatorio si el rol es PRESTADOR y no se envía oficios (apps viejas)' },
+        oficios: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', minLength: 2, maxLength: 60 }, description: 'De 1 a 3 oficios, sin repetidos. El primero es el principal. Si solo se envía oficio_principal (apps viejas) se usa [oficio_principal]' },
         zona_cobertura: { type: 'string', description: 'Obligatoria si el rol es PRESTADOR' },
         descripcion_profesional: { type: 'string', nullable: true },
         anios_experiencia: { type: 'integer', minimum: 0, maximum: 80, nullable: true },
@@ -471,7 +500,7 @@ const components = {
         id: { type: 'string', format: 'uuid' },
         nombre: { type: 'string' },
         telefono: { type: 'string' },
-        rol: { type: 'string', enum: ['PRESTADOR', 'CONTRATANTE'] },
+        rol: { type: 'string', enum: ['PRESTADOR', 'CONTRATANTE', 'ADMIN'], description: 'ADMIN no se puede elegir al registrarse: se asigna con la variable ADMIN_EMAILS del servidor' },
         estado_verificacion: { type: 'string', enum: ['NO_SOLICITADA', 'PENDIENTE', 'VERIFICADA', 'RECHAZADA'] },
         foto_perfil: { type: 'string', nullable: true },
         activo: { type: 'boolean' },
@@ -479,9 +508,11 @@ const components = {
     },
     PerfilNuevo: {
       type: 'object',
-      required: ['oficio_principal', 'zona_cobertura'],
+      required: ['zona_cobertura'],
+      description: 'Envía `oficios` (1 a 3) o, en apps viejas, `oficio_principal`',
       properties: {
         oficio_principal: { type: 'string', maxLength: 100 },
+        oficios: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', minLength: 2, maxLength: 60 }, description: 'De 1 a 3 oficios, sin repetidos. El primero es el principal. Si solo se envía oficio_principal (apps viejas) se usa [oficio_principal]' },
         zona_cobertura: { type: 'string', maxLength: 100 },
         descripcion_profesional: { type: 'string', nullable: true },
         anios_experiencia: { type: 'integer', minimum: 0, maximum: 80, nullable: true },
@@ -492,7 +523,8 @@ const components = {
       properties: {
         id: { type: 'string', format: 'uuid', description: 'Este es el id que usan los servicios como prestador_id' },
         usuario_id: { type: 'string', format: 'uuid' },
-        oficio_principal: { type: 'string' },
+        oficio_principal: { type: 'string', description: 'Siempre es oficios[0]' },
+        oficios: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', minLength: 2, maxLength: 60 }, description: 'De 1 a 3 oficios, sin repetidos. El primero es el principal. Si solo se envía oficio_principal (apps viejas) se usa [oficio_principal]' },
         descripcion_profesional: { type: 'string', nullable: true },
         zona_cobertura: { type: 'string' },
         anios_experiencia: { type: 'integer', nullable: true },
@@ -507,6 +539,7 @@ const components = {
         titulo: { type: 'string' },
         descripcion: { type: 'string' },
         categoria: { type: 'string', enum: CATEGORIAS },
+        categoria_otro: { type: 'string', maxLength: 60, nullable: true, description: 'Obligatorio (1 a 60 caracteres) cuando categoria es OTROS; en las demás categorías es null' },
         precio_referencial: { type: 'number', nullable: true },
         disponible: { type: 'boolean' },
       },
@@ -527,6 +560,7 @@ const components = {
         titulo: { type: 'string', maxLength: 150 },
         descripcion: { type: 'string', maxLength: 2000 },
         categoria: { type: 'string', enum: CATEGORIAS },
+        categoria_otro: { type: 'string', maxLength: 60, nullable: true, description: 'Obligatorio (1 a 60 caracteres) cuando categoria es OTROS; en las demás categorías es null' },
         precio_referencial: { type: 'number', minimum: 0, nullable: true },
         disponible: { type: 'boolean', default: true },
         fotos: { type: 'array', maxItems: 10, items: ref('FotoNueva') },
@@ -1022,6 +1056,7 @@ Object.assign(components.schemas, {
       titulo: { type: 'string', maxLength: 150 },
       descripcion: { type: 'string', maxLength: 2000 },
       categoria: { type: 'string', enum: CATEGORIAS },
+      categoria_otro: { type: 'string', maxLength: 60, nullable: true, description: 'Obligatorio (1 a 60 caracteres) cuando categoria es OTROS; en las demás categorías es null' },
       precio_referencial: { type: 'number', minimum: 0, nullable: true },
       disponible: { type: 'boolean' },
     },
@@ -1041,6 +1076,7 @@ Object.assign(components.schemas, {
     description: 'Envía solo los campos que quieras cambiar',
     properties: {
       oficio_principal: { type: 'string', maxLength: 100 },
+      oficios: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', minLength: 2, maxLength: 60 }, description: 'De 1 a 3 oficios, sin repetidos. El primero es el principal. Si solo se envía oficio_principal (apps viejas) se usa [oficio_principal]' },
       zona_cobertura: { type: 'string', maxLength: 100 },
       descripcion_profesional: { type: 'string', nullable: true },
       anios_experiencia: { type: 'integer', minimum: 0, maximum: 80, nullable: true },
@@ -1306,12 +1342,98 @@ components.schemas.PerfilPublico = {
     foto_perfil: { type: 'string', nullable: true, description: 'Dirección pública de la foto (WebP), o null' },
     estado_verificacion: { type: 'string', enum: ['NO_SOLICITADA', 'PENDIENTE', 'VERIFICADA', 'RECHAZADA'] },
     oficio_principal: { type: 'string' },
+    oficios: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', minLength: 2, maxLength: 60 }, description: 'De 1 a 3 oficios, sin repetidos. El primero es el principal. Si solo se envía oficio_principal (apps viejas) se usa [oficio_principal]' },
     descripcion_profesional: { type: 'string', nullable: true },
     zona_cobertura: { type: 'string' },
     anios_experiencia: { type: 'integer', nullable: true },
     disponible: { type: 'boolean' },
     calificacion_promedio: { type: 'number', nullable: true, description: 'De 1 a 5 con un decimal; null si todavía no tiene calificaciones', example: 4.5 },
     total_calificaciones: { type: 'integer' },
+  },
+};
+
+const alerta403 = errorRespuesta('Solo un ADMIN puede usar el panel');
+paths['/admin/resumen'] = {
+  get: {
+    tags: ['Administración'],
+    summary: 'Resumen de uso y recursos (solo ADMIN)',
+    description:
+      'Usuarios (totales, por rol, nuevos y activos, registros de los últimos 30 días en hora de Ecuador), uso, recursos ' +
+      '(base de datos Neon, almacenamiento Supabase, memoria del servidor, filtro de fotos) y alertas: `aviso` desde el 80 % y `critico` desde el 90 %. ' +
+      'El tamaño del almacenamiento se guarda 10 minutos; si Supabase falla, `almacenamiento` es null. ' +
+      'Los límites se configuran con `LIMITE_BD_MB` (512) y `LIMITE_STORAGE_MB` (1024).',
+    security: conToken,
+    responses: {
+      200: { description: 'Resumen', content: json(ref('AdminResumen')) },
+      401: e401,
+      403: alerta403,
+    },
+  },
+};
+paths['/admin/usuarios'] = {
+  get: {
+    tags: ['Administración'],
+    summary: 'Últimas cuentas creadas (solo ADMIN)',
+    description: 'Más nuevas primero. No incluye correo ni teléfono.',
+    security: conToken,
+    parameters: [{ name: 'limite', in: 'query', required: false, schema: { type: 'integer', default: 20, minimum: 1, maximum: 50 } }],
+    responses: {
+      200: { description: 'Lista de cuentas', content: json({ type: 'array', items: ref('AdminUsuario') }) },
+      401: e401,
+      403: alerta403,
+    },
+  },
+};
+const recursoSchema = (extra = {}) => ({
+  type: 'object',
+  properties: { usado_mb: { type: 'number' }, limite_mb: { type: 'number' }, porcentaje: { type: 'integer' }, ...extra },
+});
+components.schemas.AdminUsuario = {
+  type: 'object',
+  properties: {
+    nombre: { type: 'string' },
+    rol: { type: 'string', enum: ['PRESTADOR', 'CONTRATANTE', 'ADMIN'] },
+    fecha_registro: { type: 'string', format: 'date-time' },
+    ultimo_acceso: { type: 'string', format: 'date-time', nullable: true },
+  },
+};
+components.schemas.AdminResumen = {
+  type: 'object',
+  properties: {
+    usuarios: {
+      type: 'object',
+      properties: {
+        total: { type: 'integer' },
+        por_rol: { type: 'object', properties: { prestador: { type: 'integer' }, contratante: { type: 'integer' }, admin: { type: 'integer' } } },
+        nuevos_hoy: { type: 'integer' }, nuevos_7d: { type: 'integer' }, nuevos_30d: { type: 'integer' },
+        activos_24h: { type: 'integer' }, activos_7d: { type: 'integer' },
+        registros_por_dia: { type: 'array', items: { type: 'object', properties: { fecha: { type: 'string', example: '2026-12-03' }, cantidad: { type: 'integer' } } } },
+      },
+    },
+    uso: {
+      type: 'object',
+      properties: { servicios_publicados: { type: 'integer' }, fotos: { type: 'integer' }, solicitudes_7d: { type: 'integer' }, fotos_bloqueadas_30d: { type: 'integer' } },
+    },
+    recursos: {
+      type: 'object',
+      properties: {
+        base_datos: { ...recursoSchema(), nullable: true },
+        almacenamiento: { ...recursoSchema({ archivos: { type: 'integer' } }), nullable: true },
+        servidor: { type: 'object', properties: { memoria_mb: { type: 'number' }, limite_mb: { type: 'number' }, porcentaje: { type: 'integer' }, encendido_horas: { type: 'number' } } },
+      },
+    },
+    alertas: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          nivel: { type: 'string', enum: ['aviso', 'critico'] },
+          recurso: { type: 'string', enum: ['base_datos', 'almacenamiento', 'servidor'] },
+          mensaje: { type: 'string' },
+        },
+      },
+    },
+    generado: { type: 'string', format: 'date-time' },
   },
 };
 

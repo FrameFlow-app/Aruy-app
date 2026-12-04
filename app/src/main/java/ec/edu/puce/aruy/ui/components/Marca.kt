@@ -67,7 +67,7 @@ fun BarraSuperior(
     titulo: String,
     onVolver: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    // EXAMEN (Caso 2): espacio para "acciones" de la TopAppBar (aqui va el Switch del formulario)
+    // acciones opcionales a la derecha de la barra
     acciones: @Composable RowScope.() -> Unit = {}
 ) {
     CenterAlignedTopAppBar(

@@ -12,7 +12,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CarRepair
 import androidx.compose.material.icons.filled.Carpenter
+import androidx.compose.material.icons.filled.Celebration
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.Elderly
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Yard
 import androidx.compose.material.icons.filled.ElectricalServices
 import androidx.compose.material.icons.filled.Foundation
 import androidx.compose.material.icons.filled.FormatPaint
@@ -21,7 +33,7 @@ import androidx.compose.material.icons.filled.Plumbing
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material3.Card
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +72,19 @@ val CategoriaServicio.icono: ImageVector
         CategoriaServicio.ALBANILERIA -> Icons.Filled.Foundation
         CategoriaServicio.PINTURA -> Icons.Filled.FormatPaint
         CategoriaServicio.CARPINTERIA -> Icons.Filled.Carpenter
+        CategoriaServicio.CERRAJERIA -> Icons.Filled.Key
+        CategoriaServicio.LIMPIEZA -> Icons.Filled.CleaningServices
+        CategoriaServicio.JARDINERIA -> Icons.Filled.Yard
         CategoriaServicio.BELLEZA -> Icons.Filled.Spa
+        CategoriaServicio.TECNOLOGIA -> Icons.Filled.Computer
+        CategoriaServicio.MECANICA -> Icons.Filled.CarRepair
+        CategoriaServicio.COCINA -> Icons.Filled.Restaurant
+        CategoriaServicio.COSTURA -> Icons.Filled.ContentCut
+        CategoriaServicio.MASCOTAS -> Icons.Filled.Pets
+        CategoriaServicio.CLASES -> Icons.Filled.School
+        CategoriaServicio.CUIDADO -> Icons.Filled.Elderly
+        CategoriaServicio.MUDANZAS -> Icons.Filled.LocalShipping
+        CategoriaServicio.EVENTOS -> Icons.Filled.Celebration
         CategoriaServicio.OTROS -> Icons.Filled.MiscellaneousServices
     }
 
@@ -135,14 +159,12 @@ fun TarjetaServicio(
     esFavorito: Boolean = false,
     onFavorito: (() -> Unit)? = null
 ) {
-    // EXAMEN (Caso 4): Card de Material 3 con roles de color del tema (sin colores hexadecimales).
-    // Conceptos del curso: color semantico (RDA-2 Tema 7y8, 1.2: "en M3 no se piensa en colores, sino en
-    // funciones") y Modifier.padding(8.dp) como espaciado perimetral. Material You aplica solo (API 31+).
-    Card(
+    ElevatedCard(
         onClick = onClick,
-        modifier = modifier.width(240.dp).padding(8.dp),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        modifier = modifier.width(240.dp),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
         Box(Modifier.padding(Espacios.s)) {
             PortadaServicio(
@@ -184,7 +206,7 @@ fun TarjetaServicio(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    item.nombrePrestador,
+                    "${item.servicio.nombreCategoria} · ${item.nombrePrestador}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -216,13 +238,12 @@ fun FilaServicio(
     modifier: Modifier = Modifier,
     accion: (@Composable () -> Unit)? = null
 ) {
-    // EXAMEN (Caso 4): cada celda del LazyColumn (lista perezosa) va envuelta en un Card de Material 3.
-    // LazyColumn solo compone los items visibles (RDA-1 Tema 5, "Diagnostico de Rendimiento en Listas").
-    Card(
+    ElevatedCard(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().padding(8.dp),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
     ) {
         Row(
             Modifier.padding(Espacios.m),
@@ -244,7 +265,7 @@ fun FilaServicio(
                     DatosOcultos()
                 } else {
                     Text(
-                        item.nombrePrestador,
+                        "${item.servicio.nombreCategoria} · ${item.nombrePrestador}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

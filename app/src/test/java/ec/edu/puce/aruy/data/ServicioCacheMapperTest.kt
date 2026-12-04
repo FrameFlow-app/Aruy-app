@@ -39,4 +39,20 @@ class ServicioCacheMapperTest {
         val fila = ServicioConPrestador(servicio, null).toCache().copy(categoria = "NO_EXISTE")
         assertEquals(CategoriaServicio.OTROS, fila.toDomain().servicio.categoria)
     }
+
+    @Test
+    fun ida_y_vuelta_conserva_el_texto_de_otros_y_todos_los_oficios() {
+        val otro = Servicio("s2", "p1", "Bicis", "Detalle", CategoriaServicio.OTROS, null, true, "Arreglo de bicicletas")
+        val varios = prestador.copy(oficio = "Limpieza", oficios = listOf("Limpieza", "Cocina", "Arreglo de bicicletas"))
+        val original = ServicioConPrestador(otro, varios)
+        val fila = original.toCache()
+        assertEquals("Arreglo de bicicletas", fila.categoriaOtro)
+        assertEquals(original, fila.toDomain())
+    }
+
+    @Test
+    fun una_fila_vieja_sin_oficios_usa_el_oficio_principal() {
+        val fila = ServicioConPrestador(servicio, prestador).toCache().copy(prestadorOficios = null)
+        assertEquals(listOf("Plomería"), fila.toDomain().prestador!!.oficios)
+    }
 }

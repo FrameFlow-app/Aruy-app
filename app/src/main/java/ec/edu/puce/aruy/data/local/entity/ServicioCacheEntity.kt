@@ -30,5 +30,9 @@ data class ServicioCacheEntity(
     val prestadorAnios: Int?,
     val prestadorDisponible: Boolean,
     val prestadorPromedio: Double?,
-    val prestadorTotalCalificaciones: Int
+    val prestadorTotalCalificaciones: Int,
+    /** Texto escrito cuando la categoría es OTROS (versión 4). */
+    val categoriaOtro: String? = null,
+    /** Todos los oficios del prestador, unidos con un separador (versión 4). */
+    val prestadorOficios: String? = null
 )

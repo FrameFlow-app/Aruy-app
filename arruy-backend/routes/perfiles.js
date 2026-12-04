@@ -3,17 +3,18 @@ const crypto = require('crypto');
 const pool = require('../db');
 const { registrarError } = require('../registro');
 const { exigirToken, exigirRol, firmarToken } = require('../middleware/auth');
-const { textoValido, esUuid } = require('../validar');
+const { textoValido, esUuid, limpiarOficios } = require('../validar');
 const { urlPublica } = require('../almacenamiento');
 const { aWhatsapp } = require('../whatsapp');
 const router = express.Router();
 
 const COLUMNAS =
-  'id, usuario_id, oficio_principal, descripcion_profesional, zona_cobertura, anios_experiencia, disponible';
+  'id, usuario_id, oficio_principal, oficios, descripcion_profesional, zona_cobertura, anios_experiencia, disponible';
 
 const COLUMNAS_USUARIO = 'id, nombre, telefono, rol, estado_verificacion, foto_perfil, activo';
 
-const aPerfil = (p) => ({ ...p, id: String(p.id), usuario_id: String(p.usuario_id) });
+// "oficios" puede ser null en perfiles anteriores a esta columna: se completa con el oficio principal
+const aPerfil = (p) => ({ ...p, id: String(p.id), usuario_id: String(p.usuario_id), oficios: p.oficios || [p.oficio_principal] });
 const aniosValidos = (v) => Number.isInteger(v) && v >= 0 && v <= 80;
 
 // Mi propio perfil de prestador
@@ -35,9 +36,11 @@ router.patch('/yo', exigirToken, exigirRol('PRESTADOR'), async (req, res) => {
   const vals = [];
   const poner = (columna, valor) => { vals.push(valor); sets.push(`${columna} = $${vals.length}`); };
 
-  if (b.oficio_principal !== undefined) {
-    if (!textoValido(b.oficio_principal, 100)) return res.status(400).json({ error: 'oficio_principal invalido' });
-    poner('oficio_principal', b.oficio_principal.trim());
+  if (b.oficios !== undefined || b.oficio_principal !== undefined) {
+    const o = limpiarOficios(b);
+    if (o.error) return res.status(400).json({ error: o.error, campo: 'oficios' });
+    poner('oficio_principal', o.oficios[0]);
+    poner('oficios', o.oficios);
   }
   if (b.zona_cobertura !== undefined) {
     if (!textoValido(b.zona_cobertura, 100)) return res.status(400).json({ error: 'zona_cobertura invalida' });
@@ -81,7 +84,7 @@ router.get('/:id', async (req, res) => {
   if (!esUuid(req.params.id)) return res.status(400).json({ error: 'Id invalido' });
   try {
     const r = await pool.query(
-      `SELECT pp.id, pp.usuario_id, pp.oficio_principal, pp.descripcion_profesional, pp.zona_cobertura,
+      `SELECT pp.id, pp.usuario_id, pp.oficio_principal, pp.oficios, pp.descripcion_profesional, pp.zona_cobertura,
               pp.anios_experiencia, pp.disponible, u.nombre, u.telefono, u.foto_perfil, u.estado_verificacion
        FROM perfiles_prestadores pp JOIN usuarios u ON u.id = pp.usuario_id
        WHERE pp.id = $1 AND u.activo = true`,
@@ -102,6 +105,7 @@ router.get('/:id', async (req, res) => {
       foto_perfil: urlPublica(p.foto_perfil),
       estado_verificacion: p.estado_verificacion,
       oficio_principal: p.oficio_principal,
+      oficios: p.oficios || [p.oficio_principal],
       descripcion_profesional: p.descripcion_profesional,
       zona_cobertura: p.zona_cobertura,
       anios_experiencia: p.anios_experiencia,
@@ -117,8 +121,9 @@ router.get('/:id', async (req, res) => {
 
 // Crear mi perfil (para prestadores que se registraron sin perfil)
 router.post('/', exigirToken, exigirRol('PRESTADOR'), async (req, res) => {
-  const { oficio_principal, zona_cobertura, descripcion_profesional, anios_experiencia } = req.body || {};
-  if (!textoValido(oficio_principal, 100)) return res.status(400).json({ error: 'oficio_principal es obligatorio' });
+  const { zona_cobertura, descripcion_profesional, anios_experiencia } = req.body || {};
+  const o = limpiarOficios(req.body || {});
+  if (o.error) return res.status(400).json({ error: o.error, campo: 'oficios' });
   if (!textoValido(zona_cobertura, 100)) return res.status(400).json({ error: 'zona_cobertura es obligatoria' });
   if (descripcion_profesional != null && !textoValido(descripcion_profesional, 2000)) {
     return res.status(400).json({ error: 'descripcion_profesional invalida' });
@@ -129,13 +134,13 @@ router.post('/', exigirToken, exigirRol('PRESTADOR'), async (req, res) => {
   try {
     const r = await pool.query(
       `INSERT INTO perfiles_prestadores
-         (id, usuario_id, oficio_principal, descripcion_profesional, zona_cobertura, anios_experiencia, disponible)
-       VALUES ($1, $2, $3, $4, $5, $6, true)
+         (id, usuario_id, oficio_principal, descripcion_profesional, zona_cobertura, anios_experiencia, disponible, oficios)
+       VALUES ($1, $2, $3, $4, $5, $6, true, $7)
        RETURNING ${COLUMNAS}`,
       [
-        crypto.randomUUID(), req.usuario.id, oficio_principal.trim(),
+        crypto.randomUUID(), req.usuario.id, o.oficios[0],
         descripcion_profesional == null ? null : descripcion_profesional.trim(),
-        zona_cobertura.trim(), anios_experiencia ?? null,
+        zona_cobertura.trim(), anios_experiencia ?? null, o.oficios,
       ]
     );
     res.status(201).json(aPerfil(r.rows[0]));
@@ -150,8 +155,9 @@ router.post('/', exigirToken, exigirRol('PRESTADOR'), async (req, res) => {
 // (mismo correo y contrasena; no hace falta crear otra). Se crea su perfil y se cambia su rol en una sola
 // transaccion. Devuelve un token NUEVO, porque el rol viaja dentro del token.
 router.post('/activar', exigirToken, async (req, res) => {
-  const { oficio_principal, zona_cobertura, descripcion_profesional, anios_experiencia } = req.body || {};
-  if (!textoValido(oficio_principal, 100)) return res.status(400).json({ error: 'oficio_principal es obligatorio' });
+  const { zona_cobertura, descripcion_profesional, anios_experiencia } = req.body || {};
+  const o = limpiarOficios(req.body || {});
+  if (o.error) return res.status(400).json({ error: o.error, campo: 'oficios' });
   if (!textoValido(zona_cobertura, 100)) return res.status(400).json({ error: 'zona_cobertura es obligatoria' });
   if (descripcion_profesional != null && !textoValido(descripcion_profesional, 2000)) {
     return res.status(400).json({ error: 'descripcion_profesional invalida' });
@@ -178,12 +184,12 @@ router.post('/activar', exigirToken, async (req, res) => {
     const perfilId = crypto.randomUUID();
     await client.query(
       `INSERT INTO perfiles_prestadores
-         (id, usuario_id, oficio_principal, descripcion_profesional, zona_cobertura, anios_experiencia, disponible)
-       VALUES ($1, $2, $3, $4, $5, $6, true)`,
+         (id, usuario_id, oficio_principal, descripcion_profesional, zona_cobertura, anios_experiencia, disponible, oficios)
+       VALUES ($1, $2, $3, $4, $5, $6, true, $7)`,
       [
-        perfilId, req.usuario.id, oficio_principal.trim(),
+        perfilId, req.usuario.id, o.oficios[0],
         descripcion_profesional == null ? null : descripcion_profesional.trim(),
-        zona_cobertura.trim(), anios_experiencia ?? null,
+        zona_cobertura.trim(), anios_experiencia ?? null, o.oficios,
       ]
     );
     const actualizado = await client.query(

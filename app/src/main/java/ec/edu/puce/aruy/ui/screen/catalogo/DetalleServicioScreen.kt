@@ -130,7 +130,7 @@ fun DetalleServicioScreen(
     // Al volver del chat se revisa de nuevo: si la solicitud se canceló o rechazó, el botón vuelve a ser "Solicitar y chatear"
     val ciclo = LocalLifecycleOwner.current
     LaunchedEffect(rol, ciclo) {
-        if (rol != RolNavegacion.INVITADO) {
+        if (rol != RolNavegacion.INVITADO && rol != RolNavegacion.ADMIN) {
             ciclo.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.buscarSolicitudActiva() }
         }
     }
@@ -141,7 +141,8 @@ fun DetalleServicioScreen(
         snackbarHost = { AvisoHost(snackbar) },
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            ui.item?.let { item ->
+            // El administrador solo mira: no guarda ni solicita servicios
+            ui.item?.takeIf { rol != RolNavegacion.ADMIN }?.let { item ->
                 BarraAccionesInferior(
                     secundario = {
                         BotonTonal(
@@ -239,7 +240,7 @@ fun DetalleServicioScreen(
                             Column {
                                 Text(item.nombrePrestador, style = MaterialTheme.typography.titleMedium)
                                 val detalle = listOfNotNull(
-                                    item.prestador?.oficio?.takeIf { it.isNotBlank() },
+                                    item.prestador?.oficiosTexto?.takeIf { it.isNotBlank() },
                                     item.prestador?.aniosExperiencia?.let { "$it años de experiencia" }
                                 ).joinToString(" · ")
                                 if (detalle.isNotEmpty()) {
@@ -255,7 +256,7 @@ fun DetalleServicioScreen(
                         }
                     }
                     when (pestana) {
-                        0 -> PestanaServicio(item.servicio.descripcion, item.servicio.categoria.etiqueta, item.prestador?.zona, item.prestador?.descripcion, item.nombrePrestador)
+                        0 -> PestanaServicio(item.servicio.descripcion, item.servicio.nombreCategoria, item.prestador?.zona, item.prestador?.descripcion, item.nombrePrestador)
                         1 -> PestanaTrabajos(ui.fotos, onAbrirFoto = { fotoAbierta = it })
                         else -> PestanaOpiniones(
                             opiniones = ui.opiniones,
@@ -480,7 +481,7 @@ internal fun PestanaOpiniones(
     opiniones: ResumenOpiniones?,
     rol: RolNavegacion,
     onEscribir: () -> Unit,
-    puedeEscribir: Boolean = rol != RolNavegacion.PRESTADOR
+    puedeEscribir: Boolean = rol != RolNavegacion.PRESTADOR && rol != RolNavegacion.ADMIN
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
         if (opiniones == null || opiniones.total == 0) {

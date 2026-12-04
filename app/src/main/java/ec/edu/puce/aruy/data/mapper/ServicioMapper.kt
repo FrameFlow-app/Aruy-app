@@ -13,6 +13,7 @@ fun ServicioDto.toDomain(): Servicio {
         categoria = runCatching { CategoriaServicio.valueOf(categoria) }
             .getOrDefault(CategoriaServicio.OTROS),
         precioReferencial = precioReferencial,
-        disponible = disponible
+        disponible = disponible,
+        categoriaOtro = categoriaOtro?.trim()?.takeIf { it.isNotEmpty() }
     )
 }

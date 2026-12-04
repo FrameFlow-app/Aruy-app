@@ -184,17 +184,17 @@ class CasosDeUsoTest {
     @Test
     fun activar_el_perfil_de_prestador_usa_la_misma_cuenta_y_devuelve_la_sesion_de_prestador() = runBlocking {
         val auth = AuthFalso()
-        val sesion = ActivarPerfilPrestadorUseCase(auth)(DatosPrestador("Manicure", "Norte", aniosExperiencia = 3))
+        val sesion = ActivarPerfilPrestadorUseCase(auth)(DatosPrestador(listOf("Manicure"), "Norte", aniosExperiencia = 3))
         assertEquals(RolUsuario.PRESTADOR, sesion.usuario.rol)
         assertEquals("perfil-nuevo", sesion.perfilPrestadorId)
         assertEquals("u1", sesion.usuario.id)
-        assertEquals("Manicure", auth.prestadorRecibido?.oficio)
+        assertEquals(listOf("Manicure"), auth.prestadorRecibido?.oficios)
     }
 
     @Test
     fun activar_el_perfil_sin_oficio_o_sin_zona_se_rechaza_y_no_llega_al_repositorio() = runBlocking {
         val auth = AuthFalso()
-        for (datos in listOf(DatosPrestador("", "Norte"), DatosPrestador("Manicure", "   "))) {
+        for (datos in listOf(DatosPrestador(emptyList(), "Norte"), DatosPrestador(listOf("Manicure"), "   "))) {
             try {
                 ActivarPerfilPrestadorUseCase(auth)(datos)
                 fail("Debía rechazar $datos")
@@ -289,14 +289,24 @@ class CasosDeUsoTest {
     // ---------------- fotos ----------------
 
     @Test
-    fun una_foto_ajena_al_servicio_se_rechaza_sin_subir_nada() = runBlocking {
+    fun una_foto_ajena_al_servicio_queda_en_duda_sin_subir_nada() = runBlocking {
         val prestador = PrestadorFalso()
         val resultado = SubirFotoPortafolioUseCase(prestador)(
             "s1", ByteArray(3), foto("Road" to 0.9f, "Asphalt" to 0.9f), CategoriaServicio.OTROS, "Limpieza de casas", ""
         )
-        assertTrue(resultado is ResultadoSubidaFoto.Rechazada)
-        assertTrue((resultado as ResultadoSubidaFoto.Rechazada).mensaje.contains("Intenta con otra imagen"))
+        assertTrue(resultado is ResultadoSubidaFoto.Dudosa)
+        assertTrue((resultado as ResultadoSubidaFoto.Dudosa).mensaje.contains("¿Quieres subirla igual?"))
         assertTrue(prestador.fotosSubidas.isEmpty())
+    }
+
+    @Test
+    fun una_foto_dudosa_se_sube_si_la_persona_confirma() = runBlocking {
+        val prestador = PrestadorFalso()
+        val resultado = SubirFotoPortafolioUseCase(prestador)(
+            "s1", ByteArray(3), foto("Road" to 0.9f, "Asphalt" to 0.9f), CategoriaServicio.OTROS, "Limpieza de casas", "", forzar = true
+        )
+        assertTrue(resultado is ResultadoSubidaFoto.Subida)
+        assertEquals(1, prestador.fotosSubidas.size)
     }
 
     @Test
@@ -313,7 +323,7 @@ class CasosDeUsoTest {
     @Test
     fun validar_foto_usa_las_reglas_del_dominio() {
         val validar = ValidarFotoServicioUseCase()
-        assertEquals(ResultadoFoto.Aceptada, validar(foto("Kitchen" to 0.9f), CategoriaServicio.OTROS, "Limpieza de casas", ""))
-        assertTrue(validar(foto("Cat" to 0.9f), CategoriaServicio.OTROS, "Limpieza de casas", "") is ResultadoFoto.Rechazada)
+        assertTrue(validar(foto("Kitchen" to 0.9f), CategoriaServicio.OTROS, "Limpieza de casas", "") is ResultadoFoto.Aceptada)
+        assertTrue(validar(foto("Cat" to 0.9f), CategoriaServicio.OTROS, "Limpieza de casas", "") is ResultadoFoto.Dudosa)
     }
 }

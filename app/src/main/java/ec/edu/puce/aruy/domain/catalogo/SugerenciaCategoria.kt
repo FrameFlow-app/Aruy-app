@@ -22,7 +22,19 @@ object SugerenciaCategoria {
         CategoriaServicio.ALBANILERIA to listOf("brick", "wall", "cement", "concrete", "masonry", "construction", "tile", "floor", "roof", "plaster", "stone"),
         CategoriaServicio.PINTURA to listOf("paint", "brush", "roller", "ceiling", "mural"),
         CategoriaServicio.CARPINTERIA to listOf("wood", "furniture", "table", "chair", "cabinet", "carpent", "shelf", "door", "window", "plank", "drawer"),
-        CategoriaServicio.BELLEZA to listOf("hair", "nail", "manicure", "pedicure", "beauty", "makeup", "cosmetic", "eyelash", "skin", "face", "lipstick", "salon")
+        CategoriaServicio.BELLEZA to listOf("hair", "nail", "manicure", "pedicure", "beauty", "makeup", "cosmetic", "eyelash", "skin", "face", "lipstick", "salon"),
+        CategoriaServicio.CERRAJERIA to listOf("padlock", "lock", "key", "keyhole"),
+        CategoriaServicio.LIMPIEZA to listOf("clean", "broom", "mop", "vacuum", "laundry", "detergent"),
+        CategoriaServicio.JARDINERIA to listOf("garden", "plant", "flower", "lawn", "grass", "soil", "shrub", "tree"),
+        CategoriaServicio.TECNOLOGIA to listOf("computer", "laptop", "screen", "keyboard", "mobile phone", "electronic", "gadget"),
+        CategoriaServicio.MECANICA to listOf("vehicle", "car", "engine", "tire", "wheel", "motorcycle", "auto part"),
+        CategoriaServicio.COCINA to listOf("food", "cuisine", "dish", "cake", "bread", "meal", "dessert", "baking"),
+        CategoriaServicio.COSTURA to listOf("textile", "sewing", "needle", "fabric", "dress", "thread", "knitting"),
+        CategoriaServicio.MASCOTAS to listOf("dog", "cat", "pet", "puppy", "kitten"),
+        CategoriaServicio.CLASES to listOf("classroom", "school", "whiteboard", "blackboard", "class", "student"),
+        CategoriaServicio.CUIDADO to listOf("baby", "toddler", "elderly", "infant", "nursing"),
+        CategoriaServicio.MUDANZAS to listOf("moving", "van", "truck", "cardboard", "box", "luggage"),
+        CategoriaServicio.EVENTOS to listOf("party", "event", "wedding", "balloon", "concert", "celebration")
     )
 
     private val TRADUCCIONES = mapOf(

@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Handyman
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
@@ -45,7 +46,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,6 +53,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,21 +72,19 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import ec.edu.puce.aruy.domain.model.DatosRegistro
-import ec.edu.puce.aruy.domain.model.CategoriaServicio
 import ec.edu.puce.aruy.domain.model.RolUsuario
+import ec.edu.puce.aruy.domain.validation.Oficios
 import ec.edu.puce.aruy.domain.validation.Validaciones
 import ec.edu.puce.aruy.ui.components.AruyCampo
 import ec.edu.puce.aruy.ui.components.AruyChip
+import ec.edu.puce.aruy.ui.components.SelectorOficios
+import ec.edu.puce.aruy.ui.components.rememberOficiosElegidos
 import ec.edu.puce.aruy.ui.components.BarraSuperior
 import ec.edu.puce.aruy.ui.components.BotonRelleno
 import ec.edu.puce.aruy.ui.components.BotonTexto
+import ec.edu.puce.aruy.ui.components.MascaraFecha
+import ec.edu.puce.aruy.ui.components.SelectorFechaNacimiento
 import ec.edu.puce.aruy.ui.viewmodel.AuthViewModel
-
-/**
- * EXAMEN (Caso 1): codigo estatico de auditoria generado en la pantalla de origen (el formulario de registro).
- * Se envia como argumento tipado `auditHash` al destino del catalogo (Destino.Inicio).
- */
-const val AUDIT_HASH_REGISTRO = "HASH-2026-RDA3"
 
 private val ZONAS = listOf("Norte", "Centro", "Sur", "Valles")
 
@@ -104,23 +103,19 @@ fun RegistroScreen(
     var nombre by rememberSaveable { mutableStateOf("") }
     var correo by rememberSaveable { mutableStateOf("") }
     var celular by rememberSaveable { mutableStateOf("") }
+    // Solo los 8 dígitos (ddmmaaaa): las barras las pone MascaraFecha al mostrarlos
     var fechaNacimiento by rememberSaveable { mutableStateOf("") }
+    var calendario by rememberSaveable { mutableStateOf(false) }
     var fotoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var fotoDesdeCamara by rememberSaveable { mutableStateOf(false) }
     var hojaFoto by rememberSaveable { mutableStateOf(false) }
     val accionesFoto = rememberAccionesFoto { uri, desdeCamara -> fotoUri = uri; fotoDesdeCamara = desdeCamara }
     var password by rememberSaveable { mutableStateOf("") }
     var verPassword by rememberSaveable { mutableStateOf(false) }
-    var oficio by rememberSaveable { mutableStateOf<CategoriaServicio?>(null) }
+    var oficios by rememberOficiosElegidos()
     var zona by rememberSaveable { mutableStateOf(ZONAS.first()) }
     var acepta by rememberSaveable { mutableStateOf(false) }
-    // EXAMEN (Caso 2): State Hoisting. El estado vive en el padre (stateful) y sobrevive a recomposiciones y
-    // rotacion porque usa rememberSaveable (RDA-1 Tema 4: "Inputs de texto" -> rememberSaveable).
-    var isFormEditable by rememberSaveable { mutableStateOf(true) }
-    // EXAMEN (Caso 5): texto del campo numerico y ultimo valor ya procesado de forma segura
-    var anios by rememberSaveable { mutableStateOf("") }
-    var resultadoAnios by rememberSaveable { mutableStateOf<Int?>(null) }
-    // EXAMEN (Parte 1): controla el cuadro que muestra la Política de Privacidad
+    // controla el cuadro que muestra la Política de Privacidad
     var verPolitica by rememberSaveable { mutableStateOf(false) }
 
     var errorNombre by rememberSaveable { mutableStateOf<String?>(null) }
@@ -136,19 +131,22 @@ fun RegistroScreen(
     // Atrás en el paso 2 vuelve al paso 1, no sale del registro
     BackHandler(enabled = paso == 2) { paso = 1 }
 
-    fun enviar() {
-        // EXAMEN (Caso 5): Null Safety. toIntOrNull() devuelve null (no lanza excepcion) si el texto no es un
-        // numero; el operador Elvis (?:) asigna 0 como valor seguro (RDA-1 Semana 2, "Manejo seguro de null").
-        val aniosSeguros: Int = anios.trim().toIntOrNull() ?: 0
-        resultadoAnios = aniosSeguros
+    fun actualizarFecha(entrada: String) {
+        fechaNacimiento = entrada.filter { it.isDigit() }.take(MascaraFecha.MAX_DIGITOS)
+        // La fecha se valida cuando ya están los 8 dígitos (dd/mm/aaaa)
+        errorFecha = if (fechaNacimiento.length == MascaraFecha.MAX_DIGITOS) {
+            Validaciones.fechaNacimiento(Validaciones.formatearFecha(fechaNacimiento)).error
+        } else null
+    }
 
+    fun enviar() {
         errorNombre = Validaciones.nombre(nombre)
         errorCorreo = Validaciones.correo(correo)
         errorCelular = Validaciones.celular(celular)
-        val nacimiento = Validaciones.fechaNacimiento(fechaNacimiento)
+        val nacimiento = Validaciones.fechaNacimiento(Validaciones.formatearFecha(fechaNacimiento))
         errorFecha = nacimiento.error
         errorPassword = Validaciones.password(password)
-        errorOficio = if (rol == RolUsuario.PRESTADOR && oficio == null) "Elige qué servicio ofreces." else null
+        errorOficio = if (rol == RolUsuario.PRESTADOR) Oficios.validar(oficios) else null
         errorAcepta = if (!acepta) "Para crear tu cuenta acepta la Política de Privacidad." else null
         val hayError = listOf(errorNombre, errorCorreo, errorCelular, errorFecha, errorPassword, errorOficio, errorAcepta)
             .any { it != null }
@@ -160,13 +158,21 @@ fun RegistroScreen(
                     celular = celular,
                     password = password,
                     rol = rol,
-                    oficio = oficio?.etiqueta,
+                    oficios = if (rol == RolUsuario.PRESTADOR) Oficios.limpiar(oficios) else emptyList(),
                     zona = zona,
                     fechaNacimiento = nacimiento.fecha
                 ),
                 fotoUri?.let { FotoElegida(it, fotoDesdeCamara) }
             ) {}
         }
+    }
+
+    if (calendario) {
+        SelectorFechaNacimiento(
+            digitosActuales = fechaNacimiento,
+            onElegida = { actualizarFecha(it) },
+            onCerrar = { calendario = false }
+        )
     }
 
     if (hojaFoto) {
@@ -178,21 +184,12 @@ fun RegistroScreen(
         )
     }
 
-    // EXAMEN (Caso 2): Scaffold padre; el Switch va en las acciones de la TopAppBar y cambia isFormEditable
+    // Scaffold con barra superior: título del paso y botón de volver
     Scaffold(
         topBar = {
             BarraSuperior(
                 titulo = if (paso == 1) "Crear cuenta" else if (rol == RolUsuario.CONTRATANTE) "Crea tu cuenta" else "Crea tu perfil",
-                onVolver = { if (paso == 2) paso = 1 else onVolver() },
-                acciones = {
-                    Switch(
-                        checked = isFormEditable,
-                        onCheckedChange = { isFormEditable = !isFormEditable },
-                        modifier = Modifier
-                            .padding(end = 8.dp)
-                            .semantics { contentDescription = "Formulario editable" }
-                    )
-                }
+                onVolver = { if (paso == 2) paso = 1 else onVolver() }
             )
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -257,9 +254,8 @@ fun RegistroScreen(
                         if (fotoUri != null) BotonTexto("Quitar foto", { fotoUri = null })
                     }
                 }
-                // EXAMEN (Caso 2): el padre (stateful) pasa isFormEditable al hijo (stateless) y recibe sus eventos
+                // El estado vive aquí (stateful); el formulario solo recibe valores y devuelve eventos (stateless)
                 FormularioRegistro(
-                    isFormEditable = isFormEditable,
                     nombre = nombre,
                     onNombre = { nombre = it; errorNombre = if (it.isBlank()) null else Validaciones.nombre(it) },
                     errorNombre = errorNombre,
@@ -270,39 +266,22 @@ fun RegistroScreen(
                     onCelular = { celular = it; errorCelular = if (it.isBlank()) null else Validaciones.celular(it) },
                     errorCelular = errorCelular ?: formulario.errorCelular,
                     fechaNacimiento = fechaNacimiento,
-                    onFecha = {
-                        fechaNacimiento = Validaciones.formatearFecha(it)
-                        // La fecha se valida cuando ya está completa (dd/mm/aaaa)
-                        errorFecha = if (fechaNacimiento.length >= 10) Validaciones.fechaNacimiento(fechaNacimiento).error else null
-                    },
+                    onFecha = { actualizarFecha(it) },
+                    onAbrirCalendario = { calendario = true },
                     errorFecha = errorFecha ?: formulario.errorFechaNacimiento,
                     password = password,
                     onPassword = { password = it; errorPassword = if (it.isBlank()) null else Validaciones.password(it) },
                     errorPassword = errorPassword,
                     verPassword = verPassword,
-                    onVerPassword = { verPassword = !verPassword },
-                    anios = anios,
-                    onAnios = { anios = it; resultadoAnios = it.trim().toIntOrNull() ?: 0 },
-                    resultadoAnios = resultadoAnios
+                    onVerPassword = { verPassword = !verPassword }
                 )
 
                 if (rol == RolUsuario.PRESTADOR) {
-                    Text("¿Qué servicio ofreces?", style = MaterialTheme.typography.titleMedium)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CategoriaServicio.entries.forEach { categoria ->
-                            AruyChip(
-                                texto = categoria.etiqueta,
-                                seleccionado = oficio == categoria,
-                                onClick = { oficio = categoria; errorOficio = null }
-                            )
-                        }
-                    }
-                    errorOficio?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    }
+                    SelectorOficios(
+                        elegidos = oficios,
+                        onCambio = { oficios = it; errorOficio = null },
+                        error = errorOficio
+                    )
 
                     Text("Tu zona en Quito", style = MaterialTheme.typography.titleMedium)
                     FlowRow(
@@ -322,13 +301,13 @@ fun RegistroScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(checked = acepta, onCheckedChange = null, modifier = Modifier.padding(12.dp))
-                    // EXAMEN (Parte 1): texto exacto pedido; la casilla (acepta) empieza SIN marcar (false)
+                    // texto exacto pedido; la casilla (acepta) empieza SIN marcar (false)
                     Text(
                         "Leí y acepto la Política de Privacidad",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                // EXAMEN (Parte 1): enlace que abre la política dentro de la app
+                // enlace que abre la política dentro de la app
                 TextButton(onClick = { verPolitica = true }) { Text("Leer la Política de Privacidad") }
                 if (verPolitica) {
                     AlertDialog(
@@ -366,8 +345,7 @@ fun RegistroScreen(
                     onClick = ::enviar,
                     grande = true,
                     ancho = true,
-                    cargando = formulario.cargando,
-                    habilitado = isFormEditable // EXAMEN (Caso 2): el boton tambien obedece al estado elevado
+                    cargando = formulario.cargando
                 )
             }
         }
@@ -375,14 +353,9 @@ fun RegistroScreen(
     }
 }
 
-/**
- * EXAMEN (Caso 2): formulario STATELESS (sin estado propio). Solo recibe valores y devuelve eventos hacia arriba.
- * Concepto del curso: State Hoisting (RDA-2 Tema 7y8) y "la UI como funcion del estado" (RDA-3 Tema 9y10):
- * la interfaz solo proyecta lo que recibe; aqui `isFormEditable` decide si cada campo esta habilitado.
- */
+/** Campos del paso 2, sin estado propio: solo recibe valores y devuelve eventos hacia arriba (state hoisting). */
 @Composable
 private fun FormularioRegistro(
-    isFormEditable: Boolean,
     nombre: String,
     onNombre: (String) -> Unit,
     errorNombre: String?,
@@ -394,15 +367,13 @@ private fun FormularioRegistro(
     errorCelular: String?,
     fechaNacimiento: String,
     onFecha: (String) -> Unit,
+    onAbrirCalendario: () -> Unit,
     errorFecha: String?,
     password: String,
     onPassword: (String) -> Unit,
     errorPassword: String?,
     verPassword: Boolean,
-    onVerPassword: () -> Unit,
-    anios: String,
-    onAnios: (String) -> Unit,
-    resultadoAnios: Int?
+    onVerPassword: () -> Unit
 ) {
     AruyCampo(
         valor = nombre,
@@ -411,8 +382,7 @@ private fun FormularioRegistro(
         placeholder = "Ejemplo: Lucía Cevallos",
         error = errorNombre,
         maxCaracteres = Validaciones.NOMBRE_MAX,
-        teclado = KeyboardOptions(imeAction = ImeAction.Next),
-        habilitado = isFormEditable
+        teclado = KeyboardOptions(imeAction = ImeAction.Next)
     )
     AruyCampo(
         valor = correo,
@@ -420,8 +390,7 @@ private fun FormularioRegistro(
         etiqueta = "Correo",
         placeholder = "nombre@correo.com",
         error = errorCorreo,
-        teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-        habilitado = isFormEditable
+        teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next)
     )
     AruyCampo(
         valor = celular,
@@ -430,18 +399,22 @@ private fun FormularioRegistro(
         placeholder = "0998765432",
         ayuda = "Las personas te contactan por este número en WhatsApp.",
         error = errorCelular,
-        teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
-        habilitado = isFormEditable
+        teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next)
     )
     AruyCampo(
         valor = fechaNacimiento,
         onValor = onFecha,
         etiqueta = "Fecha de nacimiento",
-        placeholder = "25/03/2000",
-        ayuda = "Aruy es solo para mayores de 18 años.",
+        placeholder = "dd/mm/aaaa",
+        ayuda = "Formato dd/mm/aaaa. Aruy es solo para mayores de 18 años.",
         error = errorFecha,
         teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-        habilitado = isFormEditable
+        transformacion = remember { MascaraFecha() },
+        iconoFinal = {
+            IconButton(onClick = onAbrirCalendario) {
+                Icon(Icons.Filled.CalendarMonth, contentDescription = "Elegir la fecha en el calendario")
+            }
+        }
     )
     AruyCampo(
         valor = password,
@@ -452,35 +425,15 @@ private fun FormularioRegistro(
         teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
         transformacion = if (verPassword) VisualTransformation.None else PasswordVisualTransformation(),
         iconoFinal = {
-            IconButton(onClick = onVerPassword, enabled = isFormEditable) {
+            IconButton(onClick = onVerPassword) {
                 Icon(
                     if (verPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                     contentDescription = if (verPassword) "Ocultar contraseña" else "Mostrar contraseña"
                 )
             }
-        },
-        habilitado = isFormEditable
+        }
     )
     MedidorPassword(password)
-    // EXAMEN (Caso 5): campo numerico critico. Se usa teclado de texto A PROPOSITO para poder probar letras
-    // ("abc"); la defensa real es toIntOrNull() + Elvis en enviar(), no el tipo de teclado.
-    AruyCampo(
-        valor = anios,
-        onValor = onAnios,
-        etiqueta = "Años de experiencia (opcional)",
-        placeholder = "Ejemplo: 3",
-        ayuda = "Escribe solo números. Si escribes letras o lo dejas vacío, se usa 0.",
-        maxCaracteres = 3,
-        teclado = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
-        habilitado = isFormEditable
-    )
-    resultadoAnios?.let {
-        Text(
-            "Valor procesado: $it",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
 }
 
 /** "Paso N de 2": dos segmentos en píldora de 8 dp. */
