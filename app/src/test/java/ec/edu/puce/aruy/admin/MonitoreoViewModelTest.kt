@@ -41,7 +41,7 @@ class MonitoreoViewModelTest {
             return ResumenAdmin(
                 usuarios = ResumenUsuarios(total, 1, 2, 1, 0, 0, 0, 0, 0, emptyList()),
                 uso = UsoApp(0, 0, 0, 0),
-                recursos = RecursosApp(null, null, null, true),
+                recursos = RecursosApp(null, null, null),
                 alertas = listOf(AlertaAdmin(NivelAlerta.AVISO, "base_datos", "La base de datos está al 84 %.")),
                 generado = null
             )

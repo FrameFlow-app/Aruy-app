@@ -71,8 +71,7 @@ internal fun ResumenAdminDto.toDomain(): ResumenAdmin {
         recursos = RecursosApp(
             baseDatos = recursos?.baseDatos?.toDomain(),
             almacenamiento = recursos?.almacenamiento?.toDomain(),
-            servidor = recursos?.servidor?.toDomain(),
-            moderacionActiva = recursos?.moderacionActiva ?: false
+            servidor = recursos?.servidor?.toDomain()
         ),
         alertas = alertas.orEmpty().mapNotNull { it.toDomain() },
         generado = generado?.takeIf { it.isNotBlank() }

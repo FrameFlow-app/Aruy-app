@@ -37,8 +37,7 @@ data class UsoAdminDto(
 data class RecursosAdminDto(
     @SerializedName("base_datos") val baseDatos: MedidorAdminDto? = null,
     @SerializedName("almacenamiento") val almacenamiento: MedidorAdminDto? = null,
-    @SerializedName("servidor") val servidor: ServidorAdminDto? = null,
-    @SerializedName("moderacion_activa") val moderacionActiva: Boolean? = null
+    @SerializedName("servidor") val servidor: ServidorAdminDto? = null
 )
 
 /** Base de datos o almacenamiento de fotos: cuánto se usa de lo que hay. */

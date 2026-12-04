@@ -11,7 +11,6 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -32,8 +31,7 @@ class AdminTest {
          "uso":{"servicios_publicados":2,"fotos":5,"solicitudes_7d":3,"fotos_bloqueadas_30d":1},
          "recursos":{"base_datos":{"usado_mb":8.4,"limite_mb":10,"porcentaje":84},
                      "almacenamiento":null,
-                     "servidor":{"memoria_mb":71.5,"limite_mb":512,"porcentaje":14,"encendido_horas":0},
-                     "moderacion_activa":true},
+                     "servidor":{"memoria_mb":71.5,"limite_mb":512,"porcentaje":14,"encendido_horas":0}},
          "alertas":[{"nivel":"aviso","recurso":"base_datos","mensaje":"La base de datos está al 84 % (8 de 10 MB)."},
                     {"nivel":"raro","recurso":"servidor","mensaje":"ignorada"}],
          "generado":"2026-12-03T23:29:36.317Z"}
@@ -68,7 +66,6 @@ class AdminTest {
         assertEquals(NivelMedidor.AVISO, r.recursos.baseDatos!!.nivel)
         assertNull(r.recursos.almacenamiento)
         assertEquals(14, r.recursos.servidor!!.porcentaje)
-        assertTrue(r.recursos.moderacionActiva)
         // la alerta con un nivel que no conocemos se descarta; la buena queda tal cual
         assertEquals(1, r.alertas.size)
         assertEquals(NivelAlerta.AVISO, r.alertas.single().nivel)
@@ -89,7 +86,6 @@ class AdminTest {
         assertNull(r.recursos.baseDatos)
         assertNull(r.recursos.almacenamiento)
         assertNull(r.recursos.servidor)
-        assertFalse(r.recursos.moderacionActiva)
         assertTrue(r.alertas.isEmpty())
         assertNull(r.generado)
     }

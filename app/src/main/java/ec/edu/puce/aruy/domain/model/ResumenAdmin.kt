@@ -63,8 +63,7 @@ enum class NivelMedidor {
 data class RecursosApp(
     val baseDatos: Medidor?,
     val almacenamiento: Medidor?,
-    val servidor: Medidor?,
-    val moderacionActiva: Boolean
+    val servidor: Medidor?
 )
 
 enum class NivelAlerta(val peso: Int) {
@@ -79,7 +78,7 @@ enum class NivelAlerta(val peso: Int) {
     }
 }
 
-/** [recurso] es la clave del servidor ("base_datos", "almacenamiento", "servidor", "moderacion"). */
+/** [recurso] es la clave del servidor ("base_datos", "almacenamiento", "servidor"). */
 data class AlertaAdmin(val nivel: NivelAlerta, val recurso: String, val mensaje: String)
 
 /** Una persona que se registró hace poco. Las fechas son instantes ISO tal como llegan. */

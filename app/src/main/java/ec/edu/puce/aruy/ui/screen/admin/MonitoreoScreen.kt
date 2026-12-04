@@ -447,14 +447,6 @@ private fun UsoDeLaApp(resumen: ResumenAdmin) {
                 Text(valor.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
         }
-        if (!resumen.recursos.moderacionActiva) {
-            Text(
-                "La revisión automática de fotos está apagada.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = Espacios.s)
-            )
-        }
     }
 }
 

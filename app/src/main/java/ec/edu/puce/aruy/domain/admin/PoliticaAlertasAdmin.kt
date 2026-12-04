@@ -28,7 +28,6 @@ object PoliticaAlertasAdmin {
         "base_datos" -> 1
         "almacenamiento" -> 2
         "servidor" -> 3
-        "moderacion" -> 4
-        else -> 5
+        else -> 4
     }
 }
