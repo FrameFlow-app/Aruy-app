@@ -19,6 +19,7 @@ data class RegistroRequest(
     @SerializedName("rol") val rol: String,
     @SerializedName("fecha_nacimiento") val fechaNacimiento: String? = null,
     @SerializedName("oficio_principal") val oficioPrincipal: String? = null,
+    @SerializedName("oficios") val oficios: List<String>? = null,
     @SerializedName("zona_cobertura") val zonaCobertura: String? = null,
     @SerializedName("descripcion_profesional") val descripcionProfesional: String? = null,
     @SerializedName("anios_experiencia") val aniosExperiencia: Int? = null
@@ -27,6 +28,7 @@ data class RegistroRequest(
 /** Cuerpo de `POST /perfiles/activar`: "Quiero ofrecer servicios" con la misma cuenta. */
 data class ActivarPerfilRequest(
     @SerializedName("oficio_principal") val oficioPrincipal: String,
+    @SerializedName("oficios") val oficios: List<String>,
     @SerializedName("zona_cobertura") val zonaCobertura: String,
     @SerializedName("descripcion_profesional") val descripcionProfesional: String? = null,
     @SerializedName("anios_experiencia") val aniosExperiencia: Int? = null

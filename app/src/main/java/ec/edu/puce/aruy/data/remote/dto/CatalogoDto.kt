@@ -14,6 +14,7 @@ data class PerfilPublicoDto(
     @SerializedName("foto_perfil") val fotoPerfil: String? = null,
     @SerializedName("estado_verificacion") val estadoVerificacion: String? = null,
     @SerializedName("oficio_principal") val oficioPrincipal: String? = null,
+    @SerializedName("oficios") val oficios: List<String>? = null,
     @SerializedName("descripcion_profesional") val descripcionProfesional: String? = null,
     @SerializedName("zona_cobertura") val zonaCobertura: String? = null,
     @SerializedName("anios_experiencia") val aniosExperiencia: Int? = null,

@@ -31,11 +31,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ec.edu.puce.aruy.ui.theme.Espacios
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ec.edu.puce.aruy.domain.model.CategoriaServicio
 import ec.edu.puce.aruy.domain.model.DatosPrestador
+import ec.edu.puce.aruy.domain.validation.Oficios
 import ec.edu.puce.aruy.domain.validation.Validaciones
 import ec.edu.puce.aruy.ui.components.AruyCampo
 import ec.edu.puce.aruy.ui.components.AruyChip
+import ec.edu.puce.aruy.ui.components.SelectorOficios
+import ec.edu.puce.aruy.ui.components.rememberOficiosElegidos
 import ec.edu.puce.aruy.ui.components.AvisoHost
 import ec.edu.puce.aruy.ui.components.BarraSuperior
 import ec.edu.puce.aruy.ui.components.BotonRelleno
@@ -58,7 +60,7 @@ fun ActivarPrestadorScreen(
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
-    var oficio by rememberSaveable { mutableStateOf<CategoriaServicio?>(null) }
+    var oficios by rememberOficiosElegidos()
     var zona by rememberSaveable { mutableStateOf(ZONAS.first()) }
     var anios by rememberSaveable { mutableStateOf("") }
     var errorOficio by rememberSaveable { mutableStateOf<String?>(null) }
@@ -68,12 +70,11 @@ fun ActivarPrestadorScreen(
     LaunchedEffect(ui.listo) { if (ui.listo) onListo() }
 
     fun enviar() {
-        errorOficio = if (oficio == null) "Elige qué servicio ofreces." else null
+        errorOficio = Oficios.validar(oficios)
         val experiencia = Validaciones.aniosExperiencia(anios)
         errorAnios = experiencia.error
-        val elegido = oficio
-        if (elegido != null && experiencia.error == null) {
-            viewModel.activarPerfil(DatosPrestador(oficio = elegido.etiqueta, zona = zona, aniosExperiencia = experiencia.valor))
+        if (errorOficio == null && experiencia.error == null) {
+            viewModel.activarPerfil(DatosPrestador(oficios = Oficios.limpiar(oficios), zona = zona, aniosExperiencia = experiencia.valor))
         }
     }
 
@@ -99,17 +100,11 @@ fun ActivarPrestadorScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Text("¿Qué servicio ofreces?", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacios.s), verticalArrangement = Arrangement.spacedBy(Espacios.s)) {
-                    CategoriaServicio.entries.forEach { categoria ->
-                        AruyChip(
-                            categoria.etiqueta,
-                            seleccionado = oficio == categoria,
-                            onClick = { oficio = categoria; errorOficio = null }
-                        )
-                    }
-                }
-                errorOficio?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error) }
+                SelectorOficios(
+                    elegidos = oficios,
+                    onCambio = { oficios = it; errorOficio = null },
+                    error = errorOficio
+                )
 
                 Text("Tu zona en Quito", style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacios.s), verticalArrangement = Arrangement.spacedBy(Espacios.s)) {

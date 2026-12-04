@@ -12,7 +12,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CarRepair
 import androidx.compose.material.icons.filled.Carpenter
+import androidx.compose.material.icons.filled.Celebration
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.Elderly
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Yard
 import androidx.compose.material.icons.filled.ElectricalServices
 import androidx.compose.material.icons.filled.Foundation
 import androidx.compose.material.icons.filled.FormatPaint
@@ -60,7 +72,19 @@ val CategoriaServicio.icono: ImageVector
         CategoriaServicio.ALBANILERIA -> Icons.Filled.Foundation
         CategoriaServicio.PINTURA -> Icons.Filled.FormatPaint
         CategoriaServicio.CARPINTERIA -> Icons.Filled.Carpenter
+        CategoriaServicio.CERRAJERIA -> Icons.Filled.Key
+        CategoriaServicio.LIMPIEZA -> Icons.Filled.CleaningServices
+        CategoriaServicio.JARDINERIA -> Icons.Filled.Yard
         CategoriaServicio.BELLEZA -> Icons.Filled.Spa
+        CategoriaServicio.TECNOLOGIA -> Icons.Filled.Computer
+        CategoriaServicio.MECANICA -> Icons.Filled.CarRepair
+        CategoriaServicio.COCINA -> Icons.Filled.Restaurant
+        CategoriaServicio.COSTURA -> Icons.Filled.ContentCut
+        CategoriaServicio.MASCOTAS -> Icons.Filled.Pets
+        CategoriaServicio.CLASES -> Icons.Filled.School
+        CategoriaServicio.CUIDADO -> Icons.Filled.Elderly
+        CategoriaServicio.MUDANZAS -> Icons.Filled.LocalShipping
+        CategoriaServicio.EVENTOS -> Icons.Filled.Celebration
         CategoriaServicio.OTROS -> Icons.Filled.MiscellaneousServices
     }
 
@@ -182,7 +206,7 @@ fun TarjetaServicio(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    item.nombrePrestador,
+                    "${item.servicio.nombreCategoria} · ${item.nombrePrestador}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -241,7 +265,7 @@ fun FilaServicio(
                     DatosOcultos()
                 } else {
                     Text(
-                        item.nombrePrestador,
+                        "${item.servicio.nombreCategoria} · ${item.nombrePrestador}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

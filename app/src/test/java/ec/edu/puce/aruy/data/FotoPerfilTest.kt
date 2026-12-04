@@ -3,6 +3,7 @@ package ec.edu.puce.aruy.data
 import com.google.gson.JsonParser
 import ec.edu.puce.aruy.data.remote.RetrofitClient
 import ec.edu.puce.aruy.data.remote.util.MensajesPerfil
+import ec.edu.puce.aruy.data.remote.util.MensajesPrestador
 import ec.edu.puce.aruy.data.repository.PerfilRepository
 import ec.edu.puce.aruy.domain.repository.FotoPerfilRepository
 import kotlinx.coroutines.runBlocking
@@ -85,6 +86,10 @@ class FotoPerfilTest {
         assertEquals("La foto pesa demasiado. Elige una de menos de 5 MB.", MensajesPerfil.alSubirFoto(httpError(413, "{}")))
         assertEquals("Ese formato no es válido. Usa una foto JPG, PNG o WebP.", MensajesPerfil.alSubirFoto(httpError(415, "{}")))
         assertEquals("No pudimos reducir la foto. Prueba con otra más pequeña.", MensajesPerfil.alSubirFoto(httpError(422, "{}")))
+        val adultos = "La foto no se puede publicar en Aruy: parece contenido para adultos."
+        val cuerpo = """{"error":"$adultos","campo":"foto"}"""
+        assertEquals(adultos, MensajesPerfil.alSubirFoto(httpError(422, cuerpo)))
+        assertEquals(adultos, MensajesPrestador.alSubirFoto(httpError(422, cuerpo)))
         assertEquals(
             "El almacenamiento de fotos no está disponible ahora. Inténtalo en unos minutos.",
             MensajesPerfil.alSubirFoto(httpError(502, "{}"))

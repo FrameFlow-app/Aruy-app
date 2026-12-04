@@ -78,6 +78,7 @@ fun PerfilScreen(
     onNormas: () -> Unit,
     onBaja: () -> Unit,
     onCerrarSesion: () -> Unit,
+    esAdmin: Boolean = false,
     puedeOfrecer: Boolean = false,
     onOfrecer: () -> Unit = {},
     solicitudesNuevas: Int = 0,
@@ -113,7 +114,7 @@ fun PerfilScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { heading() }
                 )
-                EtiquetasPerfil(prestador, usuario)
+                EtiquetasPerfil(prestador, esAdmin, usuario)
             }
         }
 
@@ -145,11 +146,13 @@ fun PerfilScreen(
         }
 
         GrupoFilas("Cuenta") {
-            FilaAjuste(
-                Icons.Filled.Inbox, "Mis solicitudes", onSolicitudes,
-                texto = if (solicitudesNuevas > 0) "$solicitudesNuevas sin ver" else "Lo que pediste y lo que te piden"
-            )
-            SeparadorFilas()
+            if (!esAdmin) {
+                FilaAjuste(
+                    Icons.Filled.Inbox, "Mis solicitudes", onSolicitudes,
+                    texto = if (solicitudesNuevas > 0) "$solicitudesNuevas sin ver" else "Lo que pediste y lo que te piden"
+                )
+                SeparadorFilas()
+            }
             FilaAjuste(Icons.Filled.Edit, "Editar perfil", onEditar, texto = if (prestador) "Nombre, celular, oficio y descripción" else "Nombre y celular")
             if (prestador) {
                 SeparadorFilas()
@@ -163,12 +166,14 @@ fun PerfilScreen(
             FilaAjuste(Icons.Filled.Lock, "Permisos", onPermisos, texto = "Notificaciones, cámara y galería")
             SeparadorFilas()
             FilaAjuste(Icons.Filled.PrivacyTip, "Mis datos y privacidad", onPrivacidad)
-            if (!prestador) {
+            if (!prestador && !esAdmin) {
                 SeparadorFilas()
                 FilaAjuste(Icons.Filled.Block, "Personas bloqueadas", onBloqueados)
             }
-            SeparadorFilas()
-            FilaAjuste(Icons.Filled.Flag, "Mis reportes", onReportes)
+            if (!esAdmin) {
+                SeparadorFilas()
+                FilaAjuste(Icons.Filled.Flag, "Mis reportes", onReportes)
+            }
             SeparadorFilas()
             FilaAjuste(Icons.Filled.Gavel, "Normas de la comunidad", onNormas)
             SeparadorFilas()
@@ -178,8 +183,11 @@ fun PerfilScreen(
 
         GrupoFilas("Sesión") {
             FilaAjuste(Icons.AutoMirrored.Filled.Logout, "Cerrar sesión", { confirmarSalida = true })
-            SeparadorFilas()
-            FilaAjuste(Icons.Filled.DeleteForever, "Eliminar mi cuenta", onBaja, texto = "Borra tu cuenta y tus datos", peligro = true)
+            // La cuenta de administración no se borra desde la app: es la que vigila el servicio
+            if (!esAdmin) {
+                SeparadorFilas()
+                FilaAjuste(Icons.Filled.DeleteForever, "Eliminar mi cuenta", onBaja, texto = "Borra tu cuenta y tus datos", peligro = true)
+            }
         }
 
         Text(
@@ -204,9 +212,9 @@ fun PerfilScreen(
 }
 
 @Composable
-private fun EtiquetasPerfil(prestador: Boolean, usuario: Usuario) {
+private fun EtiquetasPerfil(prestador: Boolean, esAdmin: Boolean, usuario: Usuario) {
     Row(horizontalArrangement = Arrangement.spacedBy(Espacios.s)) {
-        Pastilla(if (prestador) "Prestador" else "Contratante", tipo = TipoPastilla.INFO)
+        Pastilla(if (esAdmin) "Administrador" else if (prestador) "Prestador" else "Contratante", tipo = TipoPastilla.INFO)
         if (usuario.estadoVerificacion == EstadoVerificacion.VERIFICADA) Pastilla("Verificada", tipo = TipoPastilla.OK)
     }
 }

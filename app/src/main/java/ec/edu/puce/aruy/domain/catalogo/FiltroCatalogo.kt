@@ -81,8 +81,10 @@ object FiltroCatalogo {
                 item.servicio.titulo,
                 item.servicio.descripcion,
                 item.servicio.categoria.etiqueta,
+                item.servicio.categoriaOtro.orEmpty(),
                 item.prestador?.nombre.orEmpty(),
-                item.prestador?.oficio.orEmpty()
+                item.prestador?.oficio.orEmpty(),
+                item.prestador?.oficios.orEmpty().joinToString(" ")
             ).joinToString(" ")
         )
         return palabras.all { palabra ->

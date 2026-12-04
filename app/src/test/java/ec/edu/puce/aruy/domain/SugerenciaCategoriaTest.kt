@@ -27,7 +27,14 @@ class SugerenciaCategoriaTest {
     @Test
     fun sin_etiquetas_relacionadas_no_sugiere_nada() {
         assertNull(SugerenciaCategoria.sugerir(emptyList()))
-        assertNull(SugerenciaCategoria.sugerir(listOf(etiqueta("Dog", 0.99f), etiqueta("Sky", 0.9f))))
+        assertNull(SugerenciaCategoria.sugerir(listOf(etiqueta("Skateboard", 0.99f), etiqueta("Sky", 0.9f))))
+    }
+
+    @Test
+    fun sugiere_las_categorias_nuevas() {
+        assertEquals(CategoriaServicio.MASCOTAS, SugerenciaCategoria.sugerir(listOf(etiqueta("Dog", 0.99f), etiqueta("Sky", 0.9f))))
+        assertEquals(CategoriaServicio.COCINA, SugerenciaCategoria.sugerir(listOf(etiqueta("Cake", 0.9f))))
+        assertEquals(CategoriaServicio.JARDINERIA, SugerenciaCategoria.sugerir(listOf(etiqueta("Flower", 0.9f))))
     }
 
     @Test

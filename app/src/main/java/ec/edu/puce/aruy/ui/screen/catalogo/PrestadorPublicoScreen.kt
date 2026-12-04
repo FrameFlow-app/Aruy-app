@@ -117,7 +117,7 @@ fun PrestadorPublicoScreen(
                             AruyAvatar(nombre, tamano = 88.dp, fotoUrl = prestador?.fotoPerfil)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Espacios.xs)) {
                                 Text(nombre, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-                                prestador?.oficio?.takeIf { it.isNotBlank() }?.let {
+                                prestador?.oficiosTexto?.takeIf { it.isNotBlank() }?.let {
                                     Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -139,7 +139,7 @@ fun PrestadorPublicoScreen(
                         }
                     }
                     // Sin WhatsApp directo: la conversación empieza al solicitar un servicio, dentro de Aruy
-                    if (ui.servicios.isNotEmpty()) {
+                    if (ui.servicios.isNotEmpty() && rol != RolNavegacion.ADMIN) {
                         BotonRelleno(
                             texto = if (ui.servicios.size == 1) "Solicitar este servicio" else "Elegir un servicio",
                             onClick = {

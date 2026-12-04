@@ -13,6 +13,8 @@ const calificaciones = []; // { contratante_id, perfil_prestador_id }
 const solicitudes = []; // filas de la tabla solicitudes
 const mensajes = []; // filas de la tabla mensajes
 const codigos = []; // filas de la tabla codigos_recuperacion
+const fotos = []; // filas de fotos_portafolio
+const eventosModeracion = []; // filas de moderacion_eventos
 let contador = 0;
 
 function agregarUsuario(email, password, { rol = 'CONTRATANTE' } = {}) {
@@ -86,8 +88,28 @@ async function consulta(sql, parametros = []) {
     return { rows: u ? [sinHash(u)] : [] };
   }
   if (sql.startsWith('INSERT INTO perfiles_prestadores')) {
-    perfiles.push({ id: p0, usuario_id: p1 });
-    return { rows: [] };
+    const nuevo = { id: p0, usuario_id: p1, oficio_principal: p2, descripcion_profesional: p3, zona_cobertura: p4, anios_experiencia: p5, disponible: true, oficios: p6 };
+    perfiles.push(nuevo);
+    return { rows: [{ ...nuevo }] };
+  }
+  if (sql.startsWith('SELECT id, usuario_id, oficio_principal, oficios') && sql.includes('FROM perfiles_prestadores WHERE usuario_id = $1')) {
+    return { rows: perfiles.filter((x) => x.usuario_id === p0).map((x) => ({ ...x })) };
+  }
+  if (sql.startsWith('UPDATE perfiles_prestadores SET')) {
+    // "col = $n, col = $m ... WHERE usuario_id = $k"
+    const perfil = perfiles.find((x) => x.usuario_id === parametros[parametros.length - 1]);
+    if (!perfil) return { rows: [] };
+    for (const [, col, n] of sql.matchAll(/(\w+) = \$(\d+)/g)) if (col !== 'usuario_id') perfil[col] = parametros[Number(n) - 1];
+    return { rows: [{ ...perfil }] };
+  }
+  if (sql.startsWith('SELECT categoria FROM servicios WHERE id')) {
+    const sv = servicios.find((x) => x.id === p0);
+    return { rows: sv ? [{ categoria: sv.categoria }] : [] };
+  }
+  if (sql.startsWith('UPDATE servicios SET')) {
+    const sv = servicios.find((x) => x.id === parametros[parametros.length - 1]);
+    for (const [, col, n] of sql.matchAll(/(\w+) = \$(\d+)/g)) if (col !== 'id') sv[col] = parametros[Number(n) - 1];
+    return { rows: [{ ...sv }] };
   }
   if (sql.startsWith("UPDATE usuarios SET rol = 'PRESTADOR'")) {
     const u = porId(p0);
@@ -189,7 +211,7 @@ async function consulta(sql, parametros = []) {
     return { rows: [{ n: servicios.filter((x) => x.prestador_id === p0).length }] };
   }
   if (sql.startsWith('INSERT INTO servicios')) {
-    const fila = { id: p0, prestador_id: p1, titulo: p2, descripcion: p3, categoria: p4, precio_referencial: parametros[5], disponible: parametros[6] };
+    const fila = { id: p0, prestador_id: p1, titulo: p2, descripcion: p3, categoria: p4, categoria_otro: p5, precio_referencial: p6, disponible: p7 };
     servicios.push(fila);
     return { rows: [{ ...fila }] };
   }
@@ -225,6 +247,67 @@ async function consulta(sql, parametros = []) {
   if (sql.startsWith('SELECT COUNT(*)::int AS n FROM mensajes')) {
     const mias = solicitudes.filter((x) => x.contratante_id === p0 || x.perfil_prestador_id === p1).map((x) => x.id);
     return { rows: [{ n: mensajes.filter((m) => mias.includes(m.solicitud_id) && m.autor_id !== p0 && !m.leido).length }] };
+  }
+  // ---------------- fotos y moderacion ----------------
+  if (sql.startsWith('SELECT pp.usuario_id FROM servicios s JOIN perfiles_prestadores pp')) {
+    const sv = servicios.find((x) => x.id === p0);
+    const perfil = sv && perfilPorId(sv.prestador_id);
+    return { rows: perfil ? [{ usuario_id: perfil.usuario_id }] : [] };
+  }
+  if (sql.startsWith('SELECT COUNT(*)::int AS n FROM fotos_portafolio')) {
+    return { rows: [{ n: fotos.filter((f) => f.servicio_id === p0).length }] };
+  }
+  if (sql.startsWith('SELECT COUNT(*)::int AS n, COALESCE(MAX(orden)')) {
+    const mias = fotos.filter((f) => f.servicio_id === p0);
+    return { rows: [{ n: mias.length, maximo: mias.reduce((m, f) => Math.max(m, f.orden), -1) }] };
+  }
+  if (sql.startsWith('INSERT INTO fotos_portafolio')) {
+    fotos.push({ id: p0, servicio_id: p1, referencia_imagen: p2, descripcion: p3, orden: p4 });
+    return { rows: [] };
+  }
+  if (sql.startsWith('INSERT INTO moderacion_eventos')) {
+    eventosModeracion.push({ usuario_id: p0, motivo: p1, origen: p2 });
+    return { rows: [] };
+  }
+  if (sql.startsWith('SELECT foto_perfil FROM usuarios WHERE id')) {
+    const u = porId(p0);
+    return { rows: u ? [{ foto_perfil: u.foto_perfil }] : [] };
+  }
+  if (sql.startsWith('UPDATE usuarios SET foto_perfil = $1 WHERE id = $2')) {
+    const u = porId(p1);
+    if (u) u.foto_perfil = p0;
+    return { rows: u ? [sinHash(u)] : [] };
+  }
+  // ---------------- administracion ----------------
+  if (sql.startsWith('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = $1')) {
+    const u = porId(p0);
+    if (u) u.ultimo_acceso = new Date();
+    return { rows: [], rowCount: u ? 1 : 0 };
+  }
+  if (sql.startsWith("UPDATE usuarios SET rol = 'ADMIN' WHERE lower(email) = ANY($1)")) {
+    let n = 0;
+    for (const [correo, u] of usuarios) if (p0.includes(correo.toLowerCase()) && u.rol !== 'ADMIN') { u.rol = 'ADMIN'; n++; }
+    return { rows: [], rowCount: n };
+  }
+  if (sql.startsWith('SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE rol')) {
+    const todos = [...usuarios.values()];
+    const cuenta = (rol) => todos.filter((u) => u.rol === rol).length;
+    return { rows: [{ total: todos.length, prestador: cuenta('PRESTADOR'), contratante: cuenta('CONTRATANTE'), admin: cuenta('ADMIN'), nuevos_hoy: 1, nuevos_7d: 2, nuevos_30d: 3, activos_24h: 4, activos_7d: 5 }] };
+  }
+  if (sql.startsWith("SELECT to_char(fecha_registro AT TIME ZONE 'America/Guayaquil'")) {
+    const hoy = new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
+    return { rows: [{ fecha: hoy, cantidad: 7 }, { fecha: '2001-01-01', cantidad: 99 }] };
+  }
+  if (sql.startsWith('SELECT (SELECT COUNT(*)::int FROM servicios) AS servicios_publicados')) {
+    return { rows: [{ servicios_publicados: servicios.length, fotos: fotos.length, solicitudes_7d: solicitudes.length, fotos_bloqueadas_30d: eventosModeracion.length }] };
+  }
+  if (sql.startsWith('SELECT pg_database_size(current_database())')) {
+    return { rows: [{ bytes: 100 * 1024 * 1024 }] };
+  }
+  if (sql.startsWith('SELECT nombre, rol, fecha_registro, ultimo_acceso FROM usuarios')) {
+    const filas = [...usuarios.values()].map((u, i) => ({ nombre: u.nombre, rol: u.rol, fecha_registro: new Date(Date.UTC(2026, 0, 1 + i)), ultimo_acceso: u.ultimo_acceso || null, email: u.email, telefono: u.telefono }));
+    filas.sort((a, b) => b.fecha_registro - a.fecha_registro);
+    return { rows: filas.slice(0, p0).map(({ nombre, rol, fecha_registro, ultimo_acceso }) => ({ nombre, rol, fecha_registro, ultimo_acceso })) };
   }
   // ---------------- recuperar contrasena ----------------
   if (sql.startsWith('SELECT id, nombre FROM usuarios WHERE lower(email)')) {
@@ -271,4 +354,4 @@ async function encender() {
 const { firmarToken } = require('../middleware/auth');
 const tokenDe = (usuario) => firmarToken(usuario);
 
-module.exports = { servicios, mensajes, codigos, usuarios, encender, agregarUsuario, crearPerfilDe, crearServicioDe, tokenDe };
+module.exports = { servicios, mensajes, codigos, fotos, eventosModeracion, usuarios, encender, agregarUsuario, crearPerfilDe, crearServicioDe, tokenDe };

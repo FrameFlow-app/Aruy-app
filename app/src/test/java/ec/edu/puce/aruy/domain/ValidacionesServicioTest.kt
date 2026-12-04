@@ -59,4 +59,19 @@ class ValidacionesServicioTest {
         assertNull(ValidacionesServicio.fotos(1))
         assertNull(ValidacionesServicio.fotos(10))
     }
+
+    @Test
+    fun otros_exige_decir_que_servicio_es_de_1_a_60_letras() {
+        assertNotNull(ValidacionesServicio.categoriaOtro(CategoriaServicio.OTROS, null))
+        assertNotNull(ValidacionesServicio.categoriaOtro(CategoriaServicio.OTROS, "   "))
+        assertNotNull(ValidacionesServicio.categoriaOtro(CategoriaServicio.OTROS, "x".repeat(61)))
+        assertNull(ValidacionesServicio.categoriaOtro(CategoriaServicio.OTROS, "x"))
+        assertNull(ValidacionesServicio.categoriaOtro(CategoriaServicio.OTROS, "x".repeat(60)))
+    }
+
+    @Test
+    fun con_otra_categoria_no_se_pide_el_texto() {
+        assertNull(ValidacionesServicio.categoriaOtro(CategoriaServicio.PLOMERIA, ""))
+        assertNull(ValidacionesServicio.categoriaOtro(null, ""))
+    }
 }

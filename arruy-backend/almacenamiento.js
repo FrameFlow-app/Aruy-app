@@ -113,7 +113,72 @@ async function mantenerActivo() {
   }
 }
 
+// Espacio usado en el bucket: suma de metadata.size de todos los archivos, recorriendo las subcarpetas
+// (<servicio>/ y perfiles/<usuario>/). Es para el panel de monitoreo: se guarda 10 minutos en memoria y,
+// si Supabase falla, devuelve null (y se vuelve a intentar a los 30 segundos).
+const CACHE_STORAGE_MS = 10 * 60 * 1000;
+const MAX_LLAMADAS_LISTA = 1500;
+let cacheStorage = null; // { hasta, valor }
+let enCursoStorage = null;
+
+async function medirAlmacenamiento() {
+  const c = config();
+  if (!c.ok) return null;
+  let llamadas = 0;
+  let bytes = 0;
+  let archivos = 0;
+  const pendientes = [''];
+  const PAGINA = 100;
+  async function listar(prefijo) {
+    for (let offset = 0; ; offset += PAGINA) {
+      if (++llamadas > MAX_LLAMADAS_LISTA) throw new Error('demasiadas carpetas para listar');
+      const r = await fetch(`${c.url}/storage/v1/object/list/${c.bucket}`, {
+        method: 'POST',
+        headers: cabeceras(c.clave, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ prefix: prefijo, limit: PAGINA, offset }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!r.ok) throw new Error(`Supabase Storage respondio ${r.status}`);
+      const filas = await r.json();
+      if (!Array.isArray(filas)) throw new Error('respuesta inesperada de Supabase Storage');
+      for (const f of filas) {
+        if (f && f.metadata && typeof f.metadata.size === 'number') {
+          bytes += f.metadata.size;
+          archivos += 1;
+        } else if (f && f.name && !f.metadata) {
+          pendientes.push(prefijo ? `${prefijo}/${f.name}` : f.name); // carpeta
+        }
+      }
+      if (filas.length < PAGINA) return;
+    }
+  }
+  try {
+    while (pendientes.length) {
+      const lote = pendientes.splice(0, 5); // hasta 5 carpetas a la vez
+      await Promise.all(lote.map(listar));
+    }
+    return { bytes, archivos };
+  } catch (e) {
+    console.warn('No se pudo medir el almacenamiento de Supabase:', e.message);
+    return null;
+  }
+}
+
+async function tamanoAlmacenamiento() {
+  const ahora = Date.now();
+  if (cacheStorage && cacheStorage.hasta > ahora) return cacheStorage.valor;
+  if (!enCursoStorage) {
+    enCursoStorage = medirAlmacenamiento()
+      .then((valor) => {
+        cacheStorage = { valor, hasta: Date.now() + (valor ? CACHE_STORAGE_MS : 30 * 1000) };
+        return valor;
+      })
+      .finally(() => { enCursoStorage = null; });
+  }
+  return enCursoStorage;
+}
+
 module.exports = {
-  config, detectarTipo, subirWebp, urlPublica, rutaDeReferencia, borrarReferencias, mantenerActivo,
+  tamanoAlmacenamiento, config, detectarTipo, subirWebp, urlPublica, rutaDeReferencia, borrarReferencias, mantenerActivo,
   ErrorAlmacenamiento, TIPOS_ENTRADA,
 };

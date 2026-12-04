@@ -71,6 +71,7 @@ import ec.edu.puce.aruy.ui.components.BotonQuitarFoto
 import ec.edu.puce.aruy.ui.components.BotonRelleno
 
 import ec.edu.puce.aruy.ui.components.DialogoConfirmacion
+import ec.edu.puce.aruy.ui.components.DialogoFotoDudosa
 import ec.edu.puce.aruy.ui.components.EstadoCargando
 import ec.edu.puce.aruy.ui.components.HojaAgregarFoto
 import ec.edu.puce.aruy.ui.components.Pastilla
@@ -148,6 +149,18 @@ fun EditorServicioScreen(
                             }
                         }
                         ui.errorCategoria?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                        if (ui.categoria == CategoriaServicio.OTROS) {
+                            AruyCampo(
+                                valor = ui.categoriaOtro,
+                                onValor = viewModel::cambiarCategoriaOtro,
+                                etiqueta = "¿Qué servicio ofreces?",
+                                placeholder = "Ejemplo: Arreglo de bicicletas",
+                                ayuda = "${ui.categoriaOtro.length} / ${ValidacionesServicio.CATEGORIA_OTRO_MAX}",
+                                error = ui.errorCategoriaOtro,
+                                maxCaracteres = ValidacionesServicio.CATEGORIA_OTRO_MAX,
+                                teclado = KeyboardOptions(imeAction = ImeAction.Next)
+                            )
+                        }
                     }
 
                     AruyCampo(
@@ -205,6 +218,14 @@ fun EditorServicioScreen(
     }
 
     if (hojaFoto) HojaAgregarFoto(acciones, onCerrar = { hojaFoto = false })
+
+    ui.fotoDudosa?.let { dudosa ->
+        DialogoFotoDudosa(
+            mensaje = dudosa.mensaje,
+            onElegirOtra = viewModel::descartarFotoDudosa,
+            onSubirIgual = viewModel::confirmarFotoDudosa
+        )
+    }
 
     fotoPorQuitar?.let { foto ->
         DialogoConfirmacion(

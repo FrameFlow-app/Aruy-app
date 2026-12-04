@@ -54,6 +54,7 @@ import ec.edu.puce.aruy.ui.components.rememberAccionesFoto
 import ec.edu.puce.aruy.domain.validation.Validaciones
 import ec.edu.puce.aruy.domain.validation.ValidacionesPerfil
 import ec.edu.puce.aruy.ui.components.AruyCampo
+import ec.edu.puce.aruy.ui.components.SelectorOficios
 import ec.edu.puce.aruy.ui.components.BarraSuperior
 import ec.edu.puce.aruy.ui.components.BotonRelleno
 import ec.edu.puce.aruy.ui.components.EstadoCargando
@@ -117,10 +118,10 @@ fun EditarPerfilScreen(viewModel: EditarPerfilViewModel, onVolver: () -> Unit) {
                     if (ui.esPrestador) {
                       AruyTarjeta(modifier = Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(Espacios.l)) {
-                        AruyCampo(
-                            valor = ui.oficio, onValor = viewModel::cambiarOficio, etiqueta = "Oficio principal",
-                            placeholder = "Ejemplo: Plomero", error = ui.errorOficio,
-                            teclado = KeyboardOptions(imeAction = ImeAction.Next)
+                        SelectorOficios(
+                            elegidos = ui.oficios,
+                            onCambio = viewModel::cambiarOficios,
+                            error = ui.errorOficio
                         )
                         AruyCampo(
                             valor = ui.zona, onValor = viewModel::cambiarZona, etiqueta = "Dónde atiendes",

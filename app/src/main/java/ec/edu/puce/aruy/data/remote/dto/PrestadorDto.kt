@@ -7,6 +7,7 @@ data class PerfilPropioDto(
     @SerializedName("id") val id: String,
     @SerializedName("usuario_id") val usuarioId: String? = null,
     @SerializedName("oficio_principal") val oficioPrincipal: String? = null,
+    @SerializedName("oficios") val oficios: List<String>? = null,
     @SerializedName("descripcion_profesional") val descripcionProfesional: String? = null,
     @SerializedName("zona_cobertura") val zonaCobertura: String? = null,
     @SerializedName("anios_experiencia") val aniosExperiencia: Int? = null,
@@ -19,7 +20,8 @@ data class CrearServicioRequest(
     @SerializedName("descripcion") val descripcion: String,
     @SerializedName("categoria") val categoria: String,
     @SerializedName("precio_referencial") val precioReferencial: Double? = null,
-    @SerializedName("disponible") val disponible: Boolean = true
+    @SerializedName("disponible") val disponible: Boolean = true,
+    @SerializedName("categoria_otro") val categoriaOtro: String? = null
 )
 
 /** Respuesta 201 de `POST /servicios/{id}/fotos`. */

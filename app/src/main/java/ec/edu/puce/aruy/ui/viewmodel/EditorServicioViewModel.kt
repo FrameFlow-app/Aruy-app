@@ -1,5 +1,9 @@
 package ec.edu.puce.aruy.ui.viewmodel
 
+import ec.edu.puce.aruy.domain.moderacion.OrigenFoto
+import ec.edu.puce.aruy.domain.moderacion.RevisarFotoAdultaUseCase
+import ec.edu.puce.aruy.domain.moderacion.ResultadoRevisionAdulta
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -50,11 +54,17 @@ data class FotoPendiente(
     val estado: EstadoSubida = EstadoSubida.Pendiente
 )
 
+/** Foto en espera: no parece del servicio y la persona tiene que decidir si la sube igual. */
+data class FotoDudosa(val imagen: ImagenPreparada, val etiquetas: List<EtiquetaFoto>, val mensaje: String)
+
 data class EditorUi(
     val cargando: Boolean = false,
     val titulo: String = "",
     val descripcion: String = "",
     val categoria: CategoriaServicio? = null,
+    /** "¿Qué servicio ofreces?": solo se pide y se envía si la categoría es OTROS. */
+    val categoriaOtro: String = "",
+    val errorCategoriaOtro: String? = null,
     val precio: String = "",
     val disponible: Boolean = true,
     val errorTitulo: String? = null,
@@ -67,6 +77,7 @@ data class EditorUi(
     val etiquetasUltimaFoto: List<EtiquetaFoto> = emptyList(),
     val categoriaSugerida: CategoriaServicio? = null,
     val analizandoFoto: Boolean = false,
+    val fotoDudosa: FotoDudosa? = null,
     val guardando: Boolean = false,
     val progreso: String? = null,
     /** Id del servicio ya creado en el servidor; así un reintento no lo duplica. */
@@ -91,7 +102,8 @@ class EditorServicioViewModel(
     private val sesion: SesionManager,
     private val conversor: ConversorWebp,
     private val etiquetador: EtiquetadorFotos,
-    private val borradores: BorradorStore
+    private val borradores: BorradorStore,
+    private val revisarFotoAdulta: RevisarFotoAdultaUseCase<Bitmap>
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(EditorUi(cargando = servicioId != null, servicioId = servicioId))
@@ -121,6 +133,7 @@ class EditorServicioViewModel(
                         titulo = servicio.titulo,
                         descripcion = servicio.descripcion,
                         categoria = servicio.categoria,
+                        categoriaOtro = servicio.categoriaOtro.orEmpty(),
                         precio = servicio.precioReferencial?.let(::textoDePrecio).orEmpty(),
                         disponible = servicio.disponible,
                         fotosGuardadas = fotos
@@ -144,6 +157,7 @@ class EditorServicioViewModel(
                     titulo = borrador.titulo,
                     descripcion = borrador.descripcion,
                     categoria = borrador.categoria?.let { c -> runCatching { CategoriaServicio.valueOf(c) }.getOrNull() },
+                    categoriaOtro = borrador.categoriaOtro,
                     precio = borrador.precio,
                     disponible = borrador.disponible
                 )
@@ -154,7 +168,9 @@ class EditorServicioViewModel(
 
     fun cambiarTitulo(valor: String) = cambiar { it.copy(titulo = valor.take(ValidacionesServicio.TITULO_MAX), errorTitulo = null) }
     fun cambiarDescripcion(valor: String) = cambiar { it.copy(descripcion = valor.take(ValidacionesServicio.DESCRIPCION_MAX), errorDescripcion = null) }
-    fun cambiarCategoria(valor: CategoriaServicio) = cambiar { it.copy(categoria = valor, errorCategoria = null) }
+    fun cambiarCategoria(valor: CategoriaServicio) = cambiar { it.copy(categoria = valor, errorCategoria = null, errorCategoriaOtro = null) }
+    fun cambiarCategoriaOtro(valor: String) =
+        cambiar { it.copy(categoriaOtro = valor.take(ValidacionesServicio.CATEGORIA_OTRO_MAX), errorCategoriaOtro = null) }
     fun cambiarPrecio(valor: String) = cambiar { it.copy(precio = valor.take(7), errorPrecio = null) }
     fun cambiarDisponible(valor: Boolean) = cambiar { it.copy(disponible = valor) }
 
@@ -175,7 +191,7 @@ class EditorServicioViewModel(
         guardadoDelBorrador = viewModelScope.launch {
             delay(500)
             val u = _ui.value
-            runCatching { borradores.guardar(id, BorradorServicio(u.titulo, u.descripcion, u.categoria?.name, u.precio, u.disponible)) }
+            runCatching { borradores.guardar(id, BorradorServicio(u.titulo, u.descripcion, u.categoria?.name, u.precio, u.disponible, u.categoriaOtro)) }
         }
     }
 
@@ -195,24 +211,26 @@ class EditorServicioViewModel(
         viewModelScope.launch {
             try {
                 val imagen = conversor.convertir(uri)
-                val etiquetas = etiquetador.etiquetar(imagen.paraEtiquetar)
-                // Confianza ante todo: una foto que claramente no es de un trabajo no se agrega al portafolio
-                val revision = validarFoto(etiquetas, _ui.value.categoria, _ui.value.titulo, _ui.value.descripcion)
-                if (revision is ResultadoFoto.Rechazada) {
-                    _ui.update { it.copy(analizandoFoto = false, etiquetasUltimaFoto = etiquetas) }
-                    _mensajes.tryEmit(Aviso.error(revision.mensaje))
+                // Primero el filtro para adultos: ni "Subirla igual" lo salta, porque la foto dudosa ya lo pasó
+                if (revisarFotoAdulta(imagen.paraEtiquetar, OrigenFoto.SERVICIO) == ResultadoRevisionAdulta.Bloqueada) {
+                    _ui.update { it.copy(analizandoFoto = false) }
+                    _mensajes.tryEmit(Aviso.error(RevisarFotoAdultaUseCase.MENSAJE_BLOQUEADA))
                     return@launch
                 }
-                val sugerida = SugerenciaCategoria.sugerir(etiquetas)
-                val pendiente = FotoPendiente(siguienteIdFoto++, imagen, etiquetas)
-                _ui.update {
-                    it.copy(
-                        analizandoFoto = false,
-                        pendientes = it.pendientes + pendiente,
-                        errorFotos = null,
-                        etiquetasUltimaFoto = etiquetas,
-                        categoriaSugerida = sugerida ?: it.categoriaSugerida
-                    )
+                val etiquetas = etiquetador.etiquetar(imagen.paraEtiquetar)
+                when (val revision = validarFoto(etiquetas, _ui.value.categoria, _ui.value.titulo, _ui.value.descripcion)) {
+                    is ResultadoFoto.Rechazada -> {
+                        _ui.update { it.copy(analizandoFoto = false, etiquetasUltimaFoto = etiquetas) }
+                        _mensajes.tryEmit(Aviso.error(revision.mensaje))
+                    }
+                    // Dudosa: queda en espera hasta que la persona decida
+                    is ResultadoFoto.Dudosa -> _ui.update {
+                        it.copy(analizandoFoto = false, etiquetasUltimaFoto = etiquetas, fotoDudosa = FotoDudosa(imagen, etiquetas, revision.mensaje))
+                    }
+                    is ResultadoFoto.Aceptada -> {
+                        agregarPendiente(imagen, etiquetas)
+                        revision.nota?.let { _mensajes.tryEmit(Aviso.exito(it)) }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -226,6 +244,37 @@ class EditorServicioViewModel(
                 if (desdeCamara) conversor.borrarTemporal(uri)
             }
         }
+    }
+
+    private fun agregarPendiente(imagen: ImagenPreparada, etiquetas: List<EtiquetaFoto>) {
+        val sugerida = SugerenciaCategoria.sugerir(etiquetas)
+        val pendiente = FotoPendiente(siguienteIdFoto++, imagen, etiquetas)
+        _ui.update {
+            it.copy(
+                analizandoFoto = false,
+                fotoDudosa = null,
+                pendientes = it.pendientes + pendiente,
+                errorFotos = null,
+                etiquetasUltimaFoto = etiquetas,
+                categoriaSugerida = sugerida ?: it.categoriaSugerida
+            )
+        }
+    }
+
+    /** "Subirla igual": la foto dudosa se agrega con las demás. */
+    fun confirmarFotoDudosa() {
+        val dudosa = _ui.value.fotoDudosa ?: return
+        if (_ui.value.totalFotos >= PrestadorRepository.MAX_FOTOS_POR_SERVICIO) {
+            descartarFotoDudosa()
+            _mensajes.tryEmit(Aviso.error("Un servicio admite como máximo ${PrestadorRepository.MAX_FOTOS_POR_SERVICIO} fotos."))
+            return
+        }
+        agregarPendiente(dudosa.imagen, dudosa.etiquetas)
+    }
+
+    /** "Elegir otra": se descarta la foto en espera (su archivo temporal ya se borró al convertirla). */
+    fun descartarFotoDudosa() {
+        _ui.update { it.copy(fotoDudosa = null) }
     }
 
     fun quitarPendiente(id: Long) {
@@ -255,16 +304,17 @@ class EditorServicioViewModel(
             errorTitulo = ValidacionesServicio.titulo(u.titulo),
             errorDescripcion = ValidacionesServicio.descripcion(u.descripcion),
             errorCategoria = ValidacionesServicio.categoria(u.categoria),
+            errorCategoriaOtro = ValidacionesServicio.categoriaOtro(u.categoria, u.categoriaOtro),
             errorPrecio = precio.error,
             errorFotos = ValidacionesServicio.fotos(u.totalFotos)
         )
         _ui.value = errores
         errores.errorFotos?.let { _mensajes.tryEmit(Aviso.error(it)) }
-        if (listOf(errores.errorTitulo, errores.errorDescripcion, errores.errorCategoria, errores.errorPrecio, errores.errorFotos).any { it != null }) return
+        if (listOf(errores.errorTitulo, errores.errorDescripcion, errores.errorCategoria, errores.errorCategoriaOtro, errores.errorPrecio, errores.errorFotos).any { it != null }) return
 
         val categoria = u.categoria ?: return
         val titulo = ValidacionesServicio.normalizarTitulo(u.titulo)
-        val datos = DatosServicio(titulo, u.descripcion, categoria, precio.valor, u.disponible)
+        val datos = DatosServicio(titulo, u.descripcion, categoria, precio.valor, u.disponible, u.categoriaOtro.trim().takeIf { categoria == CategoriaServicio.OTROS })
         _ui.update { it.copy(titulo = titulo, guardando = true, progreso = if (it.esEdicion) "Guardando…" else "Publicando…") }
         viewModelScope.launch {
             try {

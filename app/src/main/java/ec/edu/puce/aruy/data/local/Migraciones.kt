@@ -57,3 +57,14 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_${tabla}_${indice.replace("`", "").replace(", ", "_")}` ON `$tabla` ($indice)")
     }
 }
+
+/**
+ * Versión 3 a 4: el catálogo guarda el texto de "Otros" (`categoriaOtro`) y todos los oficios del
+ * prestador (`prestadorOficios`). Son columnas nuevas que aceptan NULL: las filas existentes se conservan.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `servicios_cache` ADD COLUMN `categoriaOtro` TEXT")
+        db.execSQL("ALTER TABLE `servicios_cache` ADD COLUMN `prestadorOficios` TEXT")
+    }
+}

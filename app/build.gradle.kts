@@ -30,8 +30,8 @@ android {
         applicationId = "ec.edu.puce.aruy"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.0.1"
+        versionCode = 12
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -75,6 +75,8 @@ android {
             dimension = "entorno"
             // APK que se distribuye en GitHub Releases; convive con la app de Play (otro applicationId y otra firma).
             applicationIdSuffix = ".apk"
+            // APK universal: solo celulares de 32 y 64 bits (sin x86), para que pese ~13 MB menos
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             val urlProduccion = propiedadesLocales.getProperty("aruy.prodUrl") ?: urlNube
             buildConfigField("String", "BASE_URL", "\"$urlProduccion\"")
         }
@@ -102,6 +104,10 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    // El modelo del filtro de fotos se lee mapeado desde assets: no debe comprimirse
+    androidResources {
+        noCompress += "tflite"
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
@@ -137,6 +143,7 @@ dependencies {
     implementation(libs.coil.compose) // Carga de imágenes desde Supabase Storage
     implementation(libs.androidx.work.runtime.ktx) // Avisos de solicitudes nuevas, aunque la app esté cerrada
     implementation(libs.mlkit.image.labeling) // Etiquetas de IA en el teléfono
+    implementation(libs.litert) // LiteRT (TFLite): filtro de fotos para adultos en el teléfono
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.room.runtime) // Room: persistencia local

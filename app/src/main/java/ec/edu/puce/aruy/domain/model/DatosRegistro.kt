@@ -9,7 +9,8 @@ data class DatosRegistro(
     val celular: String,
     val password: String,
     val rol: RolUsuario,
-    val oficio: String? = null,
+    /** De 1 a 3 oficios (solo prestadores); el primero es el principal. */
+    val oficios: List<String> = emptyList(),
     val zona: String? = null,
     /** Aruy es solo para mayores de 18 años; el caso de uso lo exige. */
     val fechaNacimiento: LocalDate? = null

@@ -23,5 +23,8 @@ data class ServicioDto(
     val precioReferencial: Double? = null,
 
     @SerializedName("disponible")
-    val disponible: Boolean = true
+    val disponible: Boolean = true,
+
+    @SerializedName("categoria_otro")
+    val categoriaOtro: String? = null
 )

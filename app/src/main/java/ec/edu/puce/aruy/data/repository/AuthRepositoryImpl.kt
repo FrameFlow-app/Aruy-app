@@ -12,6 +12,7 @@ import ec.edu.puce.aruy.domain.model.DatosRegistro
 import ec.edu.puce.aruy.domain.model.RolUsuario
 import ec.edu.puce.aruy.domain.model.Sesion
 import ec.edu.puce.aruy.domain.repository.AuthRepository
+import ec.edu.puce.aruy.domain.validation.Oficios
 import ec.edu.puce.aruy.domain.validation.Validaciones
 
 class AuthRepositoryImpl(
@@ -26,6 +27,7 @@ class AuthRepositoryImpl(
 
     override suspend fun registrar(datos: DatosRegistro): Sesion {
         val esPrestador = datos.rol == RolUsuario.PRESTADOR
+        val oficios = Oficios.limpiar(datos.oficios)
         val respuesta = authApi.registrar(
             RegistroRequest(
                 nombre = datos.nombre.trim(),
@@ -34,7 +36,8 @@ class AuthRepositoryImpl(
                 password = datos.password,
                 rol = datos.rol.name,
                 fechaNacimiento = datos.fechaNacimiento?.toString(),
-                oficioPrincipal = if (esPrestador) datos.oficio?.trim() else null,
+                oficioPrincipal = if (esPrestador) oficios.firstOrNull() else null,
+                oficios = if (esPrestador) oficios else null,
                 zonaCobertura = if (esPrestador) datos.zona?.trim() else null
             )
         )
@@ -42,9 +45,11 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun activarPerfilPrestador(datos: DatosPrestador): Sesion {
+        val oficios = Oficios.limpiar(datos.oficios)
         val respuesta = authApi.activarPerfil(
             ActivarPerfilRequest(
-                oficioPrincipal = datos.oficio.trim(),
+                oficioPrincipal = oficios.first(),
+                oficios = oficios,
                 zonaCobertura = datos.zona.trim(),
                 descripcionProfesional = datos.descripcion?.trim()?.takeIf { it.isNotEmpty() },
                 aniosExperiencia = datos.aniosExperiencia
