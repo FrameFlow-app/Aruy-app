@@ -36,6 +36,7 @@ class ActividadLocalViewModel(
         usuarioId.flatMapLatest { id -> if (id == null) flowOf(inicial) else origen(id) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), inicial)
 
+    // Observación: el Flow de Room se convierte en StateFlow para Compose; se actualiza solo al guardar o quitar
     val favoritosIds: StateFlow<List<String>> =
         porUsuario(emptyList()) { id -> favoritos.obtenerFavoritos(id).map { l -> l.map { it.servicioId } } }
 
@@ -51,6 +52,7 @@ class ActividadLocalViewModel(
     /** Devuelve el estado nuevo vía [alTerminar] (true = quedó como favorito). */
     fun alternarFavorito(servicioId: String, esFavoritoAhora: Boolean, alTerminar: (Boolean) -> Unit = {}) {
         val id = usuarioId.value ?: return
+        // Guardado local: corrutina que escribe en Room (en Dispatchers.IO) sin bloquear la UI; funciona sin red
         viewModelScope.launch {
             if (esFavoritoAhora) favoritos.eliminarFavorito(id, servicioId) else favoritos.guardarFavorito(id, servicioId)
             alTerminar(!esFavoritoAhora)

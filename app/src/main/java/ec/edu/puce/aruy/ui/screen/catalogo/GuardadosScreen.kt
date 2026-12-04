@@ -100,6 +100,8 @@ fun GuardadosScreen(
                     textoBoton = "Reintentar", onBoton = catalogo::recargar
                 )
                 is EstadoApi.Exito -> {
+                    // Offline-first: los ids salen de la tabla favoritos y los datos del catálogo cacheado,
+                    // ambos en Room. Sin red y tras reiniciar la app la lista se dibuja igual (SSOT).
                     val items = favoritosIds.mapNotNull { id -> e.datos.firstOrNull { it.id == id } }
                     if (items.isEmpty()) {
                         EstadoVacio(

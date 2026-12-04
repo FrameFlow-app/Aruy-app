@@ -14,9 +14,12 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface FavoritoDao {
 
+    // Escritura suspend: Room la ejecuta fuera del hilo principal (el repositorio además usa Dispatchers.IO)
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun guardarFavorito(favorito: FavoritoEntity)
 
+    // Lectura reactiva (Flow): Room vuelve a emitir la lista cada vez que la tabla cambia.
+    // Así Room es la Fuente Única de Verdad (SSOT): la UI se entera sola de cada guardado, con o sin red.
     @Query("SELECT * FROM favoritos WHERE usuarioId = :usuarioId ORDER BY fechaGuardado DESC")
     fun obtenerFavoritos(usuarioId: String): Flow<List<FavoritoEntity>>
 
