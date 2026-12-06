@@ -9,7 +9,7 @@ Con el apoyo de la **Unidad Educativa Fe y Alegría José María Vélaz**, aliad
 ## Descargar
 
 - **APK estable (siempre la última versión):** https://github.com/FrameFlow-app/Aruy-app/releases/latest/download/aruy.apk
-- **Versión actual, v1.0.0:** https://github.com/FrameFlow-app/Aruy-app/releases/tag/v1.0.0
+- **Versión actual, v1.1.0:** https://github.com/FrameFlow-app/Aruy-app/releases/tag/v1.1.0
 - El APK se instala como **"Aruy (APK)"** y convive en el mismo celular con la versión de Google Play (tienen otro identificador y otra firma).
 - Aruy también está en **prueba cerrada de Google Play**.
 
@@ -21,6 +21,12 @@ Con el apoyo de la **Unidad Educativa Fe y Alegría José María Vélaz**, aliad
 | Alisson Basantes | Scrum Master / Edge AI y Git |
 | David Tapia | Desarrollo Frontend y UI/UX |
 | Karol Moreno | DevOps, gestión ágil y QA |
+
+## Créditos
+
+Proyecto académico de Emprendimiento Tecnológico (NRC 2667), PUCE, 2026. No es un producto oficial de la PUCE.
+
+Profesor tutor: Ing. Francisco Rodríguez, MsC (frodriguez@puce.edu.ec)
 
 ## Cómo está hecho
 
@@ -165,6 +171,16 @@ Todo lo marcado con *token* necesita el encabezado `Authorization: Bearer <token
 - Al eliminar la cuenta se borran los datos y las fotos.
 - **Teléfonos:** en la app el teléfono del prestador no aparece en el catálogo ni en su perfil. El contratante lo ve solo cuando el prestador comparte su WhatsApp en el chat de una solicitud; el prestador ve el del contratante cuando la solicitud está aceptada.
 - **Pendiente en el servidor:** `GET /perfiles/{id}` es público y todavía devuelve el teléfono del prestador; falta quitarlo de esa respuesta.
+
+## Protección de datos personales
+
+- **Responsable:** equipo FrameFlow (Gloria Chushig, Alisson Basantes, David Tapia y Karol Moreno). Contacto: aruy.ec@gmail.com.
+- **Marco legal:** la política de privacidad se rige por la Ley Orgánica de Protección de Datos Personales del Ecuador.
+- **Qué datos se tratan y para qué:** nombre, correo, contraseña (cifrada) y rol para crear la cuenta; en el prestador, oficio, descripción, experiencia, zona, teléfono y disponibilidad; servicios, precios y fotos que la persona publica; calificaciones y comentarios. Se usan para crear la cuenta, mostrar el perfil y los servicios, permitir el contacto por WhatsApp y mostrar calificaciones. No se venden ni se usan para publicidad personalizada. La app no pide GPS, contactos ni micrófono.
+- **Dónde se guardan:** los datos en Neon (PostgreSQL) y las fotos en Supabase, a través del servidor en Render. Favoritos, bloqueados, historial de contactos, reportes y vistos recientemente se guardan solo en el teléfono.
+- **Fotos:** se revisan en el teléfono con el filtro local (ML Kit) antes de subirlas; ese análisis no envía la imagen a ningún servidor de análisis.
+- **Derechos:** acceder, corregir y eliminar los datos. En la app, **Perfil > Eliminar mi cuenta** (también desde «Mis datos y privacidad») borra la cuenta al instante y sin copias. Sin la app, se escribe a aruy.ec@gmail.com con el asunto «Eliminar mi cuenta de Aruy» desde el correo de la cuenta; se elimina en un máximo de 30 días y se confirma por correo.
+- **Política completa:** https://frameflow-app.github.io/Aruy-app/privacidad.html
 
 ## Despliegue
 
