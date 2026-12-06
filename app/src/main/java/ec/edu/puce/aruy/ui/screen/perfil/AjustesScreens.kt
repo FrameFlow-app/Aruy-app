@@ -289,10 +289,11 @@ fun AcercaScreen(onVolver: () -> Unit) {
             }
             Dato(
                 "Proyecto académico",
-                "Proyecto académico estudiantil de la carrera de Ingeniería de Sistemas de Información de la " +
-                    "Pontificia Universidad Católica del Ecuador (PUCE), asignatura Emprendimiento Tecnológico, " +
-                    "desarrollado con metodología de aprendizaje-servicio y con el apoyo de la Coordinación de " +
-                    "Aprendizaje-Servicio. No es un producto oficial de la PUCE. " +
+                "Proyecto académico de Emprendimiento Tecnológico (NRC 2667), PUCE, 2026. " +
+                    "No es un producto oficial de la PUCE. " +
+                    "Desarrollado por estudiantes de la carrera de Ingeniería de Sistemas de Información, " +
+                    "con metodología de aprendizaje-servicio y con el apoyo de la Coordinación de " +
+                    "Aprendizaje-Servicio. " +
                     "Profesor tutor: Ing. Francisco Rodríguez, MsC · frodriguez@puce.edu.ec"
             )
             Dato("Contacto del equipo", "aruy.ec@gmail.com")
