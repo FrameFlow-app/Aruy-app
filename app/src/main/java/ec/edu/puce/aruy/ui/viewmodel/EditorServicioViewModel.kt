@@ -54,9 +54,6 @@ data class FotoPendiente(
     val estado: EstadoSubida = EstadoSubida.Pendiente
 )
 
-/** Foto en espera: no parece del servicio y la persona tiene que decidir si la sube igual. */
-data class FotoDudosa(val imagen: ImagenPreparada, val etiquetas: List<EtiquetaFoto>, val mensaje: String)
-
 data class EditorUi(
     val cargando: Boolean = false,
     val titulo: String = "",
@@ -77,7 +74,6 @@ data class EditorUi(
     val etiquetasUltimaFoto: List<EtiquetaFoto> = emptyList(),
     val categoriaSugerida: CategoriaServicio? = null,
     val analizandoFoto: Boolean = false,
-    val fotoDudosa: FotoDudosa? = null,
     val guardando: Boolean = false,
     val progreso: String? = null,
     /** Id del servicio ya creado en el servidor; así un reintento no lo duplica. */
@@ -211,7 +207,7 @@ class EditorServicioViewModel(
         viewModelScope.launch {
             try {
                 val imagen = conversor.convertir(uri)
-                // Primero el filtro para adultos: ni "Subirla igual" lo salta, porque la foto dudosa ya lo pasó
+                // Primero el filtro para adultos: va antes que la comparación con el servicio
                 if (revisarFotoAdulta(imagen.paraEtiquetar, OrigenFoto.SERVICIO) == ResultadoRevisionAdulta.Bloqueada) {
                     _ui.update { it.copy(analizandoFoto = false) }
                     _mensajes.tryEmit(Aviso.error(RevisarFotoAdultaUseCase.MENSAJE_BLOQUEADA))
@@ -223,14 +219,7 @@ class EditorServicioViewModel(
                         _ui.update { it.copy(analizandoFoto = false, etiquetasUltimaFoto = etiquetas) }
                         _mensajes.tryEmit(Aviso.error(revision.mensaje))
                     }
-                    // Dudosa: queda en espera hasta que la persona decida
-                    is ResultadoFoto.Dudosa -> _ui.update {
-                        it.copy(analizandoFoto = false, etiquetasUltimaFoto = etiquetas, fotoDudosa = FotoDudosa(imagen, etiquetas, revision.mensaje))
-                    }
-                    is ResultadoFoto.Aceptada -> {
-                        agregarPendiente(imagen, etiquetas)
-                        revision.nota?.let { _mensajes.tryEmit(Aviso.exito(it)) }
-                    }
+                    is ResultadoFoto.Aceptada -> agregarPendiente(imagen, etiquetas)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -252,29 +241,12 @@ class EditorServicioViewModel(
         _ui.update {
             it.copy(
                 analizandoFoto = false,
-                fotoDudosa = null,
                 pendientes = it.pendientes + pendiente,
                 errorFotos = null,
                 etiquetasUltimaFoto = etiquetas,
                 categoriaSugerida = sugerida ?: it.categoriaSugerida
             )
         }
-    }
-
-    /** "Subirla igual": la foto dudosa se agrega con las demás. */
-    fun confirmarFotoDudosa() {
-        val dudosa = _ui.value.fotoDudosa ?: return
-        if (_ui.value.totalFotos >= PrestadorRepository.MAX_FOTOS_POR_SERVICIO) {
-            descartarFotoDudosa()
-            _mensajes.tryEmit(Aviso.error("Un servicio admite como máximo ${PrestadorRepository.MAX_FOTOS_POR_SERVICIO} fotos."))
-            return
-        }
-        agregarPendiente(dudosa.imagen, dudosa.etiquetas)
-    }
-
-    /** "Elegir otra": se descarta la foto en espera (su archivo temporal ya se borró al convertirla). */
-    fun descartarFotoDudosa() {
-        _ui.update { it.copy(fotoDudosa = null) }
     }
 
     fun quitarPendiente(id: Long) {

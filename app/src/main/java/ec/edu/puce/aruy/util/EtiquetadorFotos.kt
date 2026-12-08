@@ -11,7 +11,7 @@ import kotlin.coroutines.resume
 
 /**
  * Etiquetas de IA con ML Kit Image Labeling. El modelo viene dentro de la app y la foto se analiza en
- * el teléfono, sin internet. Si falla, la foto se puede subir igual, solo que sin etiquetas.
+ * el teléfono, sin internet. Si falla, devuelve una lista vacía y la foto no se puede comparar con el servicio, así que se rechaza.
  */
 class EtiquetadorFotos {
 

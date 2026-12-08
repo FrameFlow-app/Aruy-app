@@ -40,14 +40,6 @@ import kotlinx.coroutines.launch
 
 data class ServicioPropio(val servicio: Servicio, val fotos: List<FotoPortafolio>)
 
-/** Foto de Portafolio en espera: no parece del servicio y la persona decide si la sube igual. */
-data class FotoPortafolioDudosa(
-    val servicioId: String,
-    val imagen: ImagenPreparada,
-    val etiquetas: List<EtiquetaFoto>,
-    val mensaje: String
-)
-
 data class MisServiciosUi(
     val cargando: Boolean = false,
     val cargado: Boolean = false,
@@ -55,8 +47,7 @@ data class MisServiciosUi(
     val servicios: List<ServicioPropio> = emptyList(),
     /** `true` = "Recibiendo solicitudes" (perfiles_prestadores.disponible). */
     val recibeSolicitudes: Boolean = true,
-    val subiendoFoto: Boolean = false,
-    val fotoDudosa: FotoPortafolioDudosa? = null
+    val subiendoFoto: Boolean = false
 ) {
     val totalFotos: Int get() = servicios.sumOf { it.fotos.size }
 }
@@ -201,14 +192,14 @@ class MisServiciosViewModel(
         viewModelScope.launch {
             try {
                 val imagen = conversor.convertir(uri)
-                // Primero el filtro para adultos: "Subirla igual" no lo salta, porque la foto dudosa ya lo pasó
+                // Primero el filtro para adultos: va antes que la comparación con el servicio
                 if (revisarFotoAdulta(imagen.paraEtiquetar, OrigenFoto.PORTAFOLIO) == ResultadoRevisionAdulta.Bloqueada) {
                     _ui.update { it.copy(subiendoFoto = false) }
                     _mensajes.tryEmit(Aviso.error(RevisarFotoAdultaUseCase.MENSAJE_BLOQUEADA))
                     return@launch
                 }
                 val etiquetas = etiquetador.etiquetar(imagen.paraEtiquetar)
-                enviar(servicioId, imagen, etiquetas, forzar = false)
+                enviar(servicioId, imagen, etiquetas)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ErrorFoto) {
@@ -223,40 +214,15 @@ class MisServiciosViewModel(
         }
     }
 
-    /** "Subirla igual": sube la foto en espera sin volver a revisarla. */
-    fun subirFotoDudosa() {
-        val dudosa = _ui.value.fotoDudosa ?: return
-        _ui.update { it.copy(fotoDudosa = null, subiendoFoto = true) }
-        viewModelScope.launch {
-            try {
-                enviar(dudosa.servicioId, dudosa.imagen, dudosa.etiquetas, forzar = true)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _ui.update { it.copy(subiendoFoto = false) }
-                _mensajes.tryEmit(Aviso.error(MensajesPrestador.alSubirFoto(e)))
-            }
-        }
-    }
-
-    /** "Elegir otra": se descarta la foto en espera (su archivo temporal ya se borró al convertirla). */
-    fun descartarFotoDudosa() {
-        _ui.update { it.copy(fotoDudosa = null) }
-    }
-
-    private suspend fun enviar(servicioId: String, imagen: ImagenPreparada, etiquetas: List<EtiquetaFoto>, forzar: Boolean) {
+    private suspend fun enviar(servicioId: String, imagen: ImagenPreparada, etiquetas: List<EtiquetaFoto>) {
         val servicio = _ui.value.servicios.firstOrNull { it.servicio.id == servicioId }?.servicio
         val resultado = subirFotoCaso(
-            servicioId, imagen.webp, etiquetas, servicio?.categoria, servicio?.titulo.orEmpty(), servicio?.descripcion.orEmpty(), forzar
+            servicioId, imagen.webp, etiquetas, servicio?.categoria, servicio?.titulo.orEmpty(), servicio?.descripcion.orEmpty()
         )
         val foto = when (resultado) {
             is ResultadoSubidaFoto.Rechazada -> {
                 _ui.update { it.copy(subiendoFoto = false) }
                 _mensajes.tryEmit(Aviso.error(resultado.mensaje))
-                return
-            }
-            is ResultadoSubidaFoto.Dudosa -> {
-                _ui.update { it.copy(subiendoFoto = false, fotoDudosa = FotoPortafolioDudosa(servicioId, imagen, etiquetas, resultado.mensaje)) }
                 return
             }
             is ResultadoSubidaFoto.Subida -> resultado.foto
@@ -274,7 +240,6 @@ class MisServiciosViewModel(
         _mensajes.tryEmit(
             Aviso.exito(
                 when {
-                    etiquetas.isEmpty() -> "Foto agregada. ${ValidadorFotoOficio.NOTA_SIN_ANALISIS}"
                     detectado.isNotEmpty() -> "Foto agregada a tu portafolio. Detectamos: $detectado."
                     else -> "Foto agregada a tu portafolio."
                 }

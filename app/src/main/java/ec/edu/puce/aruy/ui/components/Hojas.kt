@@ -75,19 +75,6 @@ fun DialogoConfirmacion(
     )
 }
 
-/** Foto que no parece del servicio: la persona decide entre elegir otra o subirla igual. */
-@Composable
-fun DialogoFotoDudosa(mensaje: String, onElegirOtra: () -> Unit, onSubirIgual: () -> Unit) {
-    DialogoConfirmacion(
-        titulo = "¿Esta foto es del servicio?",
-        texto = mensaje,
-        textoConfirmar = "Subirla igual",
-        onConfirmar = onSubirIgual,
-        onCancelar = onElegirOtra,
-        textoCancelar = "Elegir otra"
-    )
-}
-
 /**
  * Muestra un aviso con acción opcional ("Deshacer"). Devuelve true si el usuario tocó la acción.
  */

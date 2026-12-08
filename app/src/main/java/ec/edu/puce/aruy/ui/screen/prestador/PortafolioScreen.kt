@@ -46,7 +46,6 @@ import ec.edu.puce.aruy.ui.components.AruyTarjeta
 import ec.edu.puce.aruy.ui.components.BotonQuitarFoto
 import ec.edu.puce.aruy.ui.components.BotonRelleno
 import ec.edu.puce.aruy.ui.components.DialogoConfirmacion
-import ec.edu.puce.aruy.ui.components.DialogoFotoDudosa
 import ec.edu.puce.aruy.ui.components.EstadoCargando
 import ec.edu.puce.aruy.ui.components.EstadoVacio
 import ec.edu.puce.aruy.ui.components.HojaAgregarFoto
@@ -178,14 +177,6 @@ fun PortafolioScreen(
         }
     }
     if (hojaFoto) HojaAgregarFoto(acciones, onCerrar = { hojaFoto = false })
-
-    ui.fotoDudosa?.let { dudosa ->
-        DialogoFotoDudosa(
-            mensaje = dudosa.mensaje,
-            onElegirOtra = viewModel::descartarFotoDudosa,
-            onSubirIgual = viewModel::subirFotoDudosa
-        )
-    }
 
     porQuitar?.let { (servicioId, fotoId) ->
         DialogoConfirmacion(
