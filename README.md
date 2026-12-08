@@ -66,8 +66,8 @@ API REST (Node.js + Express, en Render)
 Cada foto que sube un prestador se analiza **en su celular** con el etiquetador de imágenes de ML Kit (las fotos no se mandan a ningún servicio de IA). Con las etiquetas, la app comprueba que la foto corresponda al servicio:
 
 1. Lee el **título y la descripción** del servicio ("Limpieza de casas", "Desarrollo de apps"...) para saber qué se espera ver: una casa por dentro, pantallas, plantas, etc. Hay 13 tipos de servicio.
-2. Si el tipo es conocido, la foto debe tener **al menos una etiqueta esperada**. Si no, la app **avisa** (*"No pudimos reconocer en esta foto un trabajo de «…». Detectamos: …"*) y deja elegir **"Subirla igual"**: ya no la rechaza.
-3. Con una selfie o una calle (sin obra) también avisa. Si el título no corresponde a ningún tipo, solo avisa de lo claramente ajeno.
+2. Si el tipo es conocido, la foto debe tener **al menos una etiqueta esperada**. Si no, la app **la rechaza y no la sube** (*"No pudimos reconocer en esta foto un trabajo de «…». Detectamos: … Intenta con otra imagen."*). No existe la opción de subirla igual: solo se suben fotos relacionadas con el servicio.
+3. Con una selfie o una calle (sin obra) también la rechaza. Si no reconoce nada en la foto de un servicio de tipo conocido, también la rechaza (*"No pudimos reconocer qué muestra la foto. Intenta con otra imagen más clara."*). Si el título no corresponde a ningún tipo, solo rechaza lo claramente ajeno.
 4. Al aceptar una foto, la app muestra lo que vio la IA.
 
 **Límite honesto:** el modelo base de ML Kit conoce unas 430 etiquetas generales (no existen "escoba", "tubería" ni "libro"), así que es un **filtro de confianza**, no una prueba de que cada foto sea un trabajo real. El código está en `app/src/main/java/ec/edu/puce/aruy/domain/catalogo/ValidadorFotoOficio.kt`.
@@ -75,7 +75,7 @@ Cada foto que sube un prestador se analiza **en su celular** con el etiquetador 
 ### Filtro de contenido para adultos (en el celular)
 
 - Antes de subir cualquier foto (de servicio, del portafolio, de perfil o del registro), la app la revisa **en el propio celular** con un modelo **MobileNetV2 de nsfwjs** (licencia MIT, Infinite Red / GantMan *nsfw_model*). El modelo se convirtió a **TFLite float16** (5,2 MB, en `app/src/main/assets/`) y corre con **LiteRT**. La foto no se envía a nadie para revisarla.
-- Bloquea la foto si `Porn + Hentai ≥ 0.6` o `Sexy ≥ 0.85`. Estos umbrales están en `domain/moderacion/PoliticaContenidoAdulto.kt`. Una foto bloqueada no se puede subir con "Subirla igual", porque esta revisión va antes que la del oficio.
+- Bloquea la foto si `Porn + Hentai ≥ 0.6` o `Sexy ≥ 0.85`. Estos umbrales están en `domain/moderacion/PoliticaContenidoAdulto.kt`. Una foto bloqueada no se puede subir de ninguna forma, porque esta revisión va antes que la del oficio.
 - Cuando la app bloquea una foto, avisa al servidor con `POST /moderacion/eventos`, que solo recibe el origen de la foto, no la foto ni sus puntajes. Así el panel de administración cuenta las fotos bloqueadas en los últimos 30 días.
 - **Por qué en el celular:** el servidor ya no carga ningún modelo, así que no hay riesgo de pasar los 512 MB de Render gratis. Además, `node_modules` bajó de 377 MB a 40 MB.
 - **Límite honesto:** es un filtro automático, no una garantía. Una app modificada podría saltárselo, y las versiones anteriores a la 1.1.0 no lo tienen. Si el modelo falla en el celular, la foto pasa y el fallo queda en el log.

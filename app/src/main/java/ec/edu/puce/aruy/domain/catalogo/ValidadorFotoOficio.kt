@@ -6,32 +6,24 @@ import java.util.Locale
 
 /** Resultado de revisar si una foto corresponde al servicio. */
 sealed interface ResultadoFoto {
-    /** La foto sirve. [etiquetas] son lo que vio la IA (en español); [nota] se muestra si no se pudo analizar. */
-    data class Aceptada(val etiquetas: List<String> = emptyList(), val nota: String? = null) : ResultadoFoto
+    object Aceptada : ResultadoFoto
 
-    /**
-     * No parece del servicio, pero la persona decide: [mensaje] se muestra tal cual y [detectado] son las
-     * etiquetas (en español) que vio la IA. Se puede subir igual.
-     */
-    data class Dudosa(val detectado: List<String>, val mensaje: String) : ResultadoFoto
-
-    /** Solo para casos realmente inválidos (hoy ninguno). [mensaje] se muestra tal cual. */
-    data class Rechazada(val mensaje: String) : ResultadoFoto
+    /** [mensaje] se muestra tal cual a la persona; [detectado] son las etiquetas (en español) que vio la IA. */
+    data class Rechazada(val mensaje: String, val detectado: List<String>) : ResultadoFoto
 }
 
 /**
- * Confianza ante todo: la foto tiene que corresponder al servicio que la persona publicó.
+ * Confianza ante todo: solo se suben fotos relacionadas con el servicio que la persona publicó.
  *
  * El modelo base de ML Kit solo conoce unas 400 etiquetas generales (no existen "libro", "escoba", "tubería" ni
  * "limpieza"), así que se usan las que SÍ existen como pistas del lugar o la escena de cada oficio.
  *
  * 1. Se mira el TÍTULO y la descripción del servicio (y la categoría) para saber qué se espera ver:
  *    "Limpieza de casas" -> una casa por dentro (cuarto, cocina, baño...); "Desarrollo de apps" -> pantallas, etc.
- * 2. Si el servicio es de un tipo conocido, la foto debería tener AL MENOS UNA etiqueta esperada.
- *    Si no hay ninguna, o es una selfie o una calle donde no corresponde, la foto es [ResultadoFoto.Dudosa]:
- *    se avisa y la persona decide si la sube igual. Nunca se rechaza en duro por el oficio.
- * 3. Si el título no corresponde a ningún tipo conocido, solo se duda de lo claramente ajeno.
- * 4. Si no se reconoció nada, la foto se acepta con una nota: se publicará igual.
+ * 2. Si el servicio es de un tipo conocido, la foto debe tener AL MENOS UNA etiqueta esperada, y no ser una selfie
+ *    ni una calle donde no corresponde. Si no, se rechaza y NO se puede subir (no hay "subirla igual").
+ *    Sin etiquetas (no se reconoció nada) en un servicio de tipo conocido, también se rechaza.
+ * 3. Si el título no corresponde a ningún tipo conocido ("Otros"), solo se rechaza lo claramente ajeno.
  */
 object ValidadorFotoOficio {
 
@@ -219,34 +211,32 @@ object ValidadorFotoOficio {
         val hayRetrato = "selfie" in originales && !permiteRetratos
         val hayCalle = !permiteCalle && "construction" !in originales && originales.any { it in CALLE }
 
-        // Sin etiquetas no hay nada que comparar: se publica igual
-        if (etiquetas.isEmpty()) return ResultadoFoto.Aceptada(emptyList(), NOTA_SIN_ANALISIS)
-
         val acepta = if (esperadas.isNotEmpty()) {
             // Servicio conocido: tiene que verse algo de lo esperado, y ni una selfie ni una calle
-            originales.any { it in esperadas } && !hayRetrato && !hayCalle
+            etiquetas.isNotEmpty() && originales.any { it in esperadas } && !hayRetrato && !hayCalle
         } else {
-            // Servicio sin tipo conocido ("Otros"): solo se duda de lo claramente ajeno
-            !hayRetrato && !hayCalle && !hayAjenaSinTrabajo(originales)
+            // Servicio sin tipo conocido ("Otros"): solo se rechaza lo claramente ajeno
+            etiquetas.isEmpty() || (!hayRetrato && !hayCalle && !hayAjenaSinTrabajo(originales))
+        }
+        if (acepta) return ResultadoFoto.Aceptada
+
+        if (etiquetas.isEmpty()) {
+            return ResultadoFoto.Rechazada("No pudimos reconocer qué muestra la foto. Intenta con otra imagen más clara.", emptyList())
         }
         val detectado = etiquetas
             .sortedByDescending { it.confianza }
             .take(3)
             .map { nombreEnEspanol(it.original.lowercase(Locale.ROOT).trim(), it) }
             .distinct()
-        if (acepta) return ResultadoFoto.Aceptada(detectado)
-
         val nombre = titulo.trim().take(40)
         val de = when {
-            nombre.isNotEmpty() -> "«$nombre»"
-            categoria != null && categoria != CategoriaServicio.OTROS -> categoria.etiqueta.lowercase(ES)
-            else -> "este servicio"
+            nombre.isNotEmpty() -> " de «$nombre»"
+            categoria != null && categoria != CategoriaServicio.OTROS -> " de ${categoria.etiqueta.lowercase(ES)}"
+            else -> ""
         }
-        val mensaje = "Esta foto no parece de $de. Detectamos: ${detectado.joinToString(", ")}. ¿Quieres subirla igual?"
-        return ResultadoFoto.Dudosa(detectado, mensaje)
+        val mensaje = "No pudimos reconocer en esta foto un trabajo$de. Detectamos: ${detectado.joinToString(", ")}. Intenta con otra imagen."
+        return ResultadoFoto.Rechazada(mensaje, detectado)
     }
-
-    const val NOTA_SIN_ANALISIS = "No pudimos analizar esta foto; se publicará igual."
 
     /** Servicios sin tipo conocido: ¿hay algo claramente ajeno y ninguna pista de trabajo? */
     private fun hayAjenaSinTrabajo(originales: List<String>): Boolean {
